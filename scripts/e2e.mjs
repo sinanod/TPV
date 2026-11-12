@@ -272,6 +272,83 @@ try {
   check(pm.status === "SUCCEEDED" && pm.refundCents === 0, `pago móvil en la nube: ${pm.status}, registrado por el TPV`);
   const mobileMail = await waitFor(async () => mails.find((m) => m.to.includes("movil@ejemplo.com")), "email del pago móvil", 40000);
   check(mobileMail.data.includes("cid:logo"), "email del ticket al cliente que pagó desde el móvil, con el logo");
+  // ---------- Pedido online para recoger ----------
+  log("Pedido online: el cliente pide desde la web del restaurante");
+  const allDay = Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, [["00:00", "23:59"]]]));
+  const ordersSettings = await api(CLOUD, "PUT", "/api/portal/settings/online-orders", { enabled: true, prepMinutes: 15, hours: allDay, pickupNote: "Pasa por la barra" }, portal);
+  const slug = ordersSettings.onlineOrders.slug;
+  const menu = await waitFor(async () => {
+    const m = await api(CLOUD, "GET", `/api/public/r/${slug}`);
+    return m.ordering.accepting ? m : null;
+  }, "la web acepta pedidos (TPV conectado)");
+  const menuProduct = (name) => menu.menu.flatMap((c) => c.products).find((p) => p.name === name);
+  check(!menuProduct("Caña") && menuProduct("Patatas bravas")?.allergens.includes("huevos"), "carta online con alérgenos (la caña no se vende para llevar)");
+  const placeOrder = async (email) => {
+    // Horas de recogida al momento: la primera caduca cada 15 minutos
+    const { ordering } = await api(CLOUD, "GET", `/api/public/r/${slug}`);
+    const created = await api(CLOUD, "POST", `/api/public/r/${slug}/orders`, {
+      items: [
+        { productId: menuProduct("Patatas bravas").id, qty: 2 },
+        { productId: menuProduct("Agua").id, qty: 1 },
+      ],
+      name: "Lucía Pérez",
+      phone: "600 123 456",
+      email,
+      notes: "Sin picante",
+      pickupAt: ordering.slots[0],
+    });
+    const paymentId = created.redirectUrl.split("/pago-demo/")[1];
+    await api(CLOUD, "POST", `/api/public/payments/${paymentId}/demo/confirm`);
+    return created;
+  };
+  const jobsBeforeOrder = printed.length;
+  const placed = await placeOrder("lucia@ejemplo.com");
+  check(placed.totalCents === 1450, `pedido nº ${placed.number} pagado: ${placed.totalCents / 100} €`);
+  const localOrder = await waitFor(async () => {
+    const list = await api(LOCAL, "GET", "/api/online-orders", undefined, waiter);
+    return list.orders.find((o) => o.number === placed.number && o.invoice) ?? null;
+  }, "el TPV recibe el pedido, imprime la comanda y emite la factura", 30000);
+  check(localOrder.fulfillment === "RECEIVED", `TPV: pedido nº ${localOrder.number} con factura ${localOrder.invoice}`);
+  await waitFor(async () => printed.length >= jobsBeforeOrder + 2, "comanda y ticket impresos");
+  const kitchenJob = printed.slice(jobsBeforeOrder).find((b) => b.toString("latin1").includes("PEDIDO ONLINE"));
+  check(kitchenJob?.toString("latin1").includes("RECOGER"), "comanda en cocina con «PEDIDO ONLINE» y hora de recogida");
+  const tracking = async (token) => api(CLOUD, "GET", `/api/public/orders/${token}`);
+  await waitFor(async () => (await tracking(placed.orderToken)).status === "ACCEPTED", "pedido aceptado en la nube");
+  await waitFor(async () => mails.find((m) => m.to.includes("lucia@ejemplo.com") && m.data.includes("confirmado")), "email de pedido confirmado", 40000);
+  check(true, "email al cliente: pedido confirmado");
+
+  await api(LOCAL, "POST", `/api/online-orders/${localOrder.id}/ready`, {}, waiter);
+  await waitFor(async () => (await tracking(placed.orderToken)).status === "READY", "estado listo en la nube");
+  await waitFor(async () => mails.find((m) => m.to.includes("lucia@ejemplo.com") && m.data.includes("listo")), "email de pedido listo", 40000);
+  check(true, "email al cliente: pedido listo para recoger");
+  await api(LOCAL, "POST", `/api/online-orders/${localOrder.id}/picked-up`, {}, waiter);
+  await waitFor(async () => (await tracking(placed.orderToken)).status === "PICKED_UP", "recogido");
+  check(true, "pedido recogido");
+
+  log("Pedido online cancelado por el restaurante: rectificativa R5 y devolución");
+  const second = await placeOrder("raul@ejemplo.com");
+  const secondLocal = await waitFor(async () => {
+    const list = await api(LOCAL, "GET", "/api/online-orders", undefined, waiter);
+    return list.orders.find((o) => o.number === second.number && o.invoice) ?? null;
+  }, "segundo pedido en el TPV", 30000);
+  const cancelled = await api(LOCAL, "POST", `/api/online-orders/${secondLocal.id}/cancel`, { reason: "Se nos han acabado las bravas" }, waiter);
+  check(/^R-T1-/.test(cancelled.rectification), `rectificativa ${cancelled.rectification}`);
+  await api(LOCAL, "POST", "/api/setup/cloud/sync");
+  const cancelledView = await waitFor(async () => {
+    const t = await tracking(second.orderToken);
+    return t.status === "CANCELLED" && t.refundStatus === "DONE" ? t : null;
+  }, "cancelado y devuelto en la nube", 30000);
+  check(cancelledView.cancelReason === "Se nos han acabado las bravas", "el cliente ve el motivo y la devolución");
+  await waitFor(async () => mails.find((m) => m.to.includes("raul@ejemplo.com") && m.data.includes("cancelado")), "email de cancelación", 40000);
+  check(true, "email al cliente: pedido cancelado y dinero devuelto");
+  const r5 = await waitFor(async () => {
+    const list = await api(CLOUD, "GET", `/api/portal/invoices?from=${new Date(Date.now() - 864e5).toISOString()}&to=${new Date(Date.now() + 864e5).toISOString()}`, undefined, portal);
+    const inv = list.find((i) => i.numSerie === cancelled.rectification);
+    return inv?.aeatStatus === "CORRECT" ? inv : null;
+  }, "rectificativa aceptada por la AEAT simulada", 40000);
+  check(r5.type === "R5" && r5.totalCents === -1450, `AEAT: rectificativa ${r5.numSerie} ${r5.totalCents / 100} € ${r5.aeatStatus}`);
+  check(aeatBodies.some((b) => b.includes("<sf:TipoFactura>R5</sf:TipoFactura>")), "el registro R5 llegó a la AEAT por mTLS");
+
   check(printed.length >= 5, `trabajos recibidos por la impresora simulada: ${printed.length}`);
 } catch (e) {
   failures++;

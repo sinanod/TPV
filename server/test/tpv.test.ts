@@ -14,6 +14,7 @@ import { prisma } from "../src/db";
 import { DEFAULT_SETTINGS, saveSettings, Settings } from "../src/settings";
 import { altaHash, formatCents } from "../src/fiscal/verifactu";
 import { registerPayment } from "../src/billing";
+import { applyOnlineOrders } from "../src/cloud/sync";
 
 const SPECS = path.join(__dirname, "..", "..", "specs", "aeat");
 const hasXmllint = spawnSync("xmllint", ["--version"]).status === 0;
@@ -481,5 +482,163 @@ describe("impresoras USB a través de la app de escritorio", () => {
     const jammed = await prisma.printer.create({ data: { name: "Atascada", type: "SYSTEM", address: "Atascada" } });
     const bad = await api("POST", `/printers/${jammed.id}/test`);
     expect(bad.body).toMatchObject({ ok: false, error: "Sin papel" });
+  });
+});
+
+describe("pedidos online para recoger", () => {
+  // Nube simulada: entrega los pedidos pagados y acepta reclamaciones
+  let cloud: Server;
+  let pending: unknown[] = [];
+  let claimStatus = 200;
+  const claims: string[] = [];
+  let caña: number;
+  let bravas: number;
+
+  const onlineOrder = (id: string, number: number) => ({
+    id,
+    number,
+    customerName: "Lucía Pérez",
+    customerPhone: "600123456",
+    customerEmail: "lucia@example.com",
+    notes: "Sin picante",
+    pickupAt: "2026-11-12T12:45:00.000Z",
+    items: [
+      { productId: "cloud-bravas", name: "Patatas bravas", qty: 2, unitCents: 650, taxRate: 10 },
+      { productId: "cloud-caña", name: "Caña", qty: 1, unitCents: 220, taxRate: 10 },
+    ],
+    totalCents: 1520,
+    paymentId: `pay-${id}`,
+  });
+
+  const outbox = async (type: string) =>
+    (await prisma.outboxEvent.findMany({ where: { type }, orderBy: { at: "asc" } })).map((e) => JSON.parse(e.data));
+
+  beforeAll(async () => {
+    caña = products.caña;
+    bravas = products.bravas;
+    await prisma.product.update({ where: { id: bravas }, data: { cloudId: "cloud-bravas" } });
+    await prisma.product.update({ where: { id: caña }, data: { cloudId: "cloud-caña" } });
+    cloud = createServer((req, res) => {
+      const claim = req.url?.match(/^\/api\/sync\/online-orders\/([^/]+)\/claim$/);
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/api/sync/online-orders") return res.end(JSON.stringify(pending));
+      if (claim) {
+        claims.push(claim[1]);
+        res.statusCode = claimStatus;
+        return res.end(JSON.stringify(claimStatus === 200 ? {} : { error: "Este pedido ya no está pendiente" }));
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    });
+    await new Promise<void>((r) => cloud.listen(0, "127.0.0.1", () => r()));
+    await prisma.cloudLink.create({
+      data: {
+        cloudUrl: `http://127.0.0.1:${(cloud.address() as AddressInfo).port}`,
+        deviceToken: "token",
+        deviceId: "dev-1",
+        deviceName: "PC barra",
+        tenantId: "t-1",
+        tenantName: "Bar Pepe",
+        username: "barpepe",
+      },
+    });
+    await prisma.outboxEvent.deleteMany();
+  });
+
+  afterAll(async () => {
+    await prisma.cloudLink.deleteMany();
+    await prisma.outboxEvent.deleteMany();
+    cloud.close();
+  });
+
+  let orderId: number;
+
+  it("llega solo: comanda impresa en cocina y barra, cobro apuntado y factura emitida", async () => {
+    pending = [onlineOrder("oo-1", 7)];
+    await applyOnlineOrders();
+
+    const order = await prisma.order.findUniqueOrThrow({
+      where: { onlineOrderId: "oo-1" },
+      include: { lines: true, payments: true, invoice: true },
+    });
+    orderId = order.id;
+    expect(order).toMatchObject({ channel: "PICKUP", tableId: null, onlineNumber: 7, fulfillment: "RECEIVED", status: "PAID" });
+    expect(order.lines.every((l) => l.status === "SENT")).toBe(true);
+    expect(order.payments).toEqual([expect.objectContaining({ method: "ONLINE", amount: 15.2, onlinePaymentId: "pay-oo-1" })]);
+    expect(order.invoice?.numSerie).toMatch(/^T1-/);
+
+    await waitFor(() => kitchen.jobs.length === 1 && bar.jobs.length === 1 && tickets.jobs.length === 1);
+    const kitchenText = text(kitchen.jobs[0]);
+    expect(kitchenText).toContain("PEDIDO ONLINE N");
+    expect(kitchenText).toContain("RECOGER 13:45");
+    expect(kitchenText).toContain("600123456");
+    expect(kitchenText).toContain("> Sin picante");
+    expect(text(tickets.jobs[0])).toContain("Recogida n");
+
+    expect(await outbox("online-order.registered")).toEqual([{ onlineOrderId: "oo-1", localOrderUuid: order.uuid }]);
+    expect((await outbox("invoice.issued")).map((e) => [e.type, e.tableLabel])).toEqual([["F2", "Recogida nº 7"]]);
+  });
+
+  it("si vuelve a llegar (reintento) no se repite nada", async () => {
+    await applyOnlineOrders();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(kitchen.jobs.length + bar.jobs.length + tickets.jobs.length).toBe(0);
+    expect(await prisma.order.count({ where: { onlineOrderId: "oo-1" } })).toBe(1);
+    expect(await prisma.payment.count({ where: { onlinePaymentId: "pay-oo-1" } })).toBe(1);
+  });
+
+  it("si otro TPV lo ha reclamado antes, este no lo crea", async () => {
+    pending = [onlineOrder("oo-2", 8)];
+    claimStatus = 409;
+    await applyOnlineOrders();
+    expect(claims).toContain("oo-2");
+    expect(await prisma.order.count({ where: { onlineOrderId: "oo-2" } })).toBe(0);
+    pending = [];
+    claimStatus = 200;
+  });
+
+  it("listo y recogido avisan a la nube", async () => {
+    expect((await api("POST", `/online-orders/${orderId}/ready`)).body).toEqual({ fulfillment: "READY" });
+    expect((await api("POST", `/online-orders/${orderId}/ready`)).status).toBe(409);
+    const list = await api("GET", "/online-orders");
+    expect(list.body.orders[0]).toMatchObject({ number: 7, fulfillment: "READY", customerName: "Lucía Pérez", total: 15.2 });
+    expect(await outbox("online-order.status")).toEqual([{ onlineOrderId: "oo-1", status: "READY", reason: null }]);
+  });
+
+  it("cancelar emite la rectificativa R5 encadenada y pide la devolución", async () => {
+    expect((await api("POST", `/online-orders/${orderId}/cancel`, { reason: "" })).status).toBe(400);
+    const res = await api("POST", `/online-orders/${orderId}/cancel`, { reason: "Se nos han acabado las bravas" });
+    expect(res.status).toBe(200);
+    expect(res.body.rectification).toMatch(/^R-T1-\d{4}-000001$/);
+
+    const original = await prisma.invoice.findFirstOrThrow({ where: { orderId } });
+    const r5 = await prisma.invoice.findFirstOrThrow({ where: { rectifiesId: original.id } });
+    expect(r5).toMatchObject({ type: "R5", orderId: null, totalCents: -1520, chainSeq: original.chainSeq! + 1 });
+    expect(r5.recordXml).toContain("<sf:TipoFactura>R5</sf:TipoFactura>");
+    expect(r5.recordXml).toContain(`<sf:NumSerieFactura>${original.numSerie}</sf:NumSerieFactura>`);
+    expect(r5.recordXml).toContain(`<sf:Huella>${original.hash}</sf:Huella>`);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).toMatchObject({
+      status: "CANCELLED",
+      fulfillment: "CANCELLED",
+    });
+
+    const r5Event = (await outbox("invoice.issued")).find((e) => e.type === "R5");
+    expect(r5Event).toMatchObject({ rectifiesUuid: original.uuid, totalCents: -1520, emails: [], payments: [] });
+    expect(r5Event.lines[0]).toMatchObject({ qty: -2, totalCents: -1300 });
+    expect((await outbox("online-order.status")).at(-1)).toEqual({
+      onlineOrderId: "oo-1",
+      status: "CANCELLED",
+      reason: "Se nos han acabado las bravas",
+    });
+
+    expect((await api("POST", `/online-orders/${orderId}/cancel`, { reason: "Otra vez" })).status).toBe(409);
+    expect((await api("POST", `/online-orders/${orderId}/picked-up`)).status).toBe(409);
+    // En el listado de tickets aparece la rectificativa
+    const invoices = await api("GET", "/invoices");
+    expect(invoices.body.find((i: { type: string }) => i.type === "R5")).toMatchObject({
+      rectifies: original.numSerie,
+      tableLabel: "Recogida nº 7",
+      total: -15.2,
+    });
   });
 });

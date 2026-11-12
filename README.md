@@ -21,6 +21,10 @@ Qué incluye:
 - **Ticket por email** al cliente, con el QR tributario.
 - **Ticket con el logo** del restaurante y textos propios, ajustable desde
   el portal con vista previa y ticket de prueba.
+- **Pedidos online para recoger**: cada restaurante tiene su web de pedidos
+  (enlace propio o incrustada en su web) con la carta, fotos y alérgenos; el
+  cliente paga online y el pedido entra solo en el TPV: la comanda sale en
+  cocina, se emite la factura y el cliente recibe emails de cada paso.
 - **VERI*FACTU** activable por cada restaurante en su portal: el TPV genera
   los registros y el QR, la nube los remite a la AEAT con el certificado del
   restaurante.

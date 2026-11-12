@@ -20,6 +20,8 @@ model Tenant {
   id            String   @id @default(uuid())
   name          String
   username      String   @unique
+  // Dirección de su página de pedidos: /r/<slug>
+  slug          String?  @unique
   passwordHash  String
   active        Boolean  @default(true)
   configVersion Int      @default(1)
@@ -36,6 +38,8 @@ model Tenant {
   orders         Order[]
   invoices       Invoice[]
   onlinePayments OnlinePayment[]
+  onlineOrders   OnlineOrder[]
+  productImages  ProductImage[]
   emails         EmailMessage[]
   submissions    AeatSubmission[]
 }
@@ -88,6 +92,20 @@ model TenantSettings {
   aeatLastError        String?
 
   onlinePaymentsEnabled Boolean @default(false)
+
+  // Teléfono del local (lo ven los clientes de los pedidos online)
+  phone               String  @default("")
+  // Pedidos online para recoger en el local
+  onlineOrdersEnabled Boolean @default(false)
+  onlineOrdersPaused  Boolean @default(false)
+  // Minutos desde que se pide hasta la primera hora de recogida
+  pickupPrepMinutes   Int     @default(20)
+  // Horario de pedidos por día ISO (1 = lunes): { "1": [["13:00","16:00"], ...], ... }
+  onlineOrderHours    Json?
+  // Indicaciones para recoger (aparecen en la web y en el email)
+  pickupNote          String  @default("")
+  // Último número de pedido online asignado
+  onlineOrderSeq      Int     @default(0)
 }
 
 // Servidor local de un restaurante vinculado a su cuenta.
@@ -154,8 +172,27 @@ model Product {
   taxRate    Float    @default(10)
   available  Boolean  @default(true)
   sortOrder  Int      @default(0)
+  // Carta online
+  onlineAvailable Boolean       @default(false)
+  description     String        @default("")
+  // Códigos de los 14 alérgenos de declaración obligatoria; null = sin declarar
+  // (no se puede vender online sin declararlos, aunque sea una lista vacía)
+  allergens       Json?
+  imageId         String?       @unique
+  image           ProductImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
+}
+
+// Foto de un producto para la carta online (reducida en el navegador al subirla)
+model ProductImage {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+  product   Product?
 }
 
 model Zone {
@@ -272,6 +309,9 @@ model Invoice {
   device         Device          @relation(fields: [deviceId], references: [id], onDelete: Restrict)
   localUuid      String
   orderLocalUuid String
+  // F2: factura simplificada · R5: rectificativa (anula un pedido online cancelado)
+  type           String          @default("F2")
+  rectifiesLocalUuid String?
   numSerie       String
   issuedAt       DateTime
   issueDate      String
@@ -329,9 +369,12 @@ model OnlinePayment {
   id               String      @id @default(uuid())
   tenantId         String
   tenant           Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  tableId          String
-  table            DiningTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
-  orderLocalUuid   String
+  // Pago de una cuenta en mesa (QR de la mesa) o de un pedido online
+  tableId          String?
+  table            DiningTable? @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  orderLocalUuid   String?
+  onlineOrderId    String?      @unique
+  onlineOrder      OnlineOrder? @relation(fields: [onlineOrderId], references: [id], onDelete: Cascade)
   amountCents      Int
   email            String?
   // Si el cliente eligió qué paga: [{ lineId (id local), qty }]
@@ -347,16 +390,65 @@ model OnlinePayment {
   applyResult      String?
   refundCents      Int         @default(0)
   localPaymentUuid String?
+  // Devolución hecha a través de la pasarela (pedidos online cancelados)
+  refundedAt       DateTime?
+  refundRef        String?
 
   @@index([tenantId, status])
+}
+
+// Pedido online para recoger en el local. Se cobra al pedir; cuando un TPV
+// del restaurante lo recoge (reclamación atómica) lo da por aceptado,
+// imprime la comanda y emite la factura.
+model OnlineOrder {
+  id                String         @id @default(uuid())
+  tenantId          String
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number            Int
+  // Para la página de seguimiento del cliente
+  token             String         @unique @default(uuid())
+  customerName      String
+  customerPhone     String
+  customerEmail     String
+  notes             String         @default("")
+  pickupAt          DateTime
+  // [{ productId, name, qty, unitCents, taxRate }] con los precios cobrados
+  items             Json
+  totalCents        Int
+  // PENDING_PAYMENT | PAID | ACCEPTED | READY | PICKED_UP | CANCELLED
+  // | EXPIRED (no se pagó) | FAILED (ningún TPV lo recogió: se devuelve)
+  status            String         @default("PENDING_PAYMENT")
+  claimedByDeviceId String?
+  localOrderUuid    String?
+  paidAt            DateTime?
+  acceptedAt        DateTime?
+  readyAt           DateTime?
+  pickedUpAt        DateTime?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  // null | PENDING | DONE | FAILED
+  refundStatus      String?
+  refundError       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  payment           OnlinePayment?
+  emails            EmailMessage[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([status, paidAt])
 }
 
 model EmailMessage {
   id        String    @id @default(uuid())
   tenantId  String
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  invoiceId String
-  invoice   Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  // RECEIPT (ticket de una factura) | ORDER_CONFIRMED | ORDER_READY | ORDER_CANCELLED
+  kind          String       @default("RECEIPT")
+  invoiceId     String?
+  invoice       Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  onlineOrderId String?
+  onlineOrder   OnlineOrder? @relation(fields: [onlineOrderId], references: [id], onDelete: Cascade)
   to        String
   // PENDING | SENT | FAILED
   status    String    @default("PENDING")
@@ -366,5 +458,6 @@ model EmailMessage {
   sentAt    DateTime?
 
   @@unique([invoiceId, to])
+  @@unique([onlineOrderId, kind])
   @@index([status, createdAt])
 }

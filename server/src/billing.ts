@@ -8,6 +8,7 @@ import {
   qrUrl,
   SIMPLIFIED_INVOICE_LIMIT_CENTS,
   taxBreakdown,
+  TaxBreakdownItem,
 } from "./fiscal/verifactu";
 
 type Tx = Prisma.TransactionClient;
@@ -56,20 +57,26 @@ function assertCanIssueVerifactu(settings: Settings) {
   }
 }
 
-/** Emite la factura simplificada de una comanda totalmente pagada y la cierra. */
-async function issueInvoice(tx: Tx, orderId: number) {
-  const order = await tx.order.findUniqueOrThrow({
-    where: { id: orderId },
-    include: { lines: true, payments: true },
-  });
+/**
+ * Numeración + registro VERI*FACTU (si está activo) de una factura nueva.
+ * Las rectificativas van en su propia serie («R-T1-2026») y en la misma
+ * cadena de huellas que el resto de facturas de esta instalación.
+ */
+async function createInvoice(
+  tx: Tx,
+  input: {
+    breakdown: TaxBreakdownItem[];
+    description: string;
+    orderId?: number;
+    rectifies?: { id: number; numSerie: string; issueDate: string; issuerNif: string | null };
+  },
+) {
   const settings = await getSettings(tx);
   const issuedAt = new Date();
+  const totalCents = input.breakdown.reduce((s, b) => s + b.baseCents + b.quotaCents, 0);
+  const taxCents = input.breakdown.reduce((s, b) => s + b.quotaCents, 0);
 
-  const breakdown = taxBreakdown(order.lines.map((l) => ({ grossCents: toCents(l.qty * l.unitPrice), taxRate: l.taxRate })));
-  const totalCents = breakdown.reduce((s, b) => s + b.baseCents + b.quotaCents, 0);
-  const taxCents = breakdown.reduce((s, b) => s + b.quotaCents, 0);
-
-  const series = `${settings.invoiceSeries}-${issuedAt.getFullYear()}`;
+  const series = `${input.rectifies ? "R-" : ""}${settings.invoiceSeries}-${issuedAt.getFullYear()}`;
   const last = await tx.invoice.findFirst({ where: { series }, orderBy: { number: "desc" } });
   const number = (last?.number ?? 0) + 1;
   const numSerie = `${series}-${String(number).padStart(6, "0")}`;
@@ -85,12 +92,15 @@ async function issueInvoice(tx: Tx, orderId: number) {
       numSerie,
       issuedAt,
       generatedAt: issuedAt,
-      description: "Servicio de restauración",
-      breakdown,
+      description: input.description,
+      breakdown: input.breakdown,
       previous: previous
         ? { nif: previous.issuerNif!, numSerie: previous.numSerie, issueDate: previous.issueDate, hash: previous.hash! }
         : null,
       sif: { ...settings.sif!, installationNumber: settings.installationNumber },
+      rectifies: input.rectifies
+        ? { nif: input.rectifies.issuerNif ?? business.nif, numSerie: input.rectifies.numSerie, issueDate: input.rectifies.issueDate }
+        : null,
     });
     verifactu = {
       chainSeq: (previous?.chainSeq ?? 0) + 1,
@@ -102,9 +112,11 @@ async function issueInvoice(tx: Tx, orderId: number) {
     };
   }
 
-  const invoice = await tx.invoice.create({
+  return tx.invoice.create({
     data: {
-      orderId,
+      type: input.rectifies ? "R5" : "F2",
+      orderId: input.orderId,
+      rectifiesId: input.rectifies?.id,
       series,
       number,
       numSerie,
@@ -112,20 +124,63 @@ async function issueInvoice(tx: Tx, orderId: number) {
       issueDate: formatInvoiceDate(issuedAt),
       totalCents,
       taxCents,
-      breakdown: JSON.stringify(breakdown),
+      breakdown: JSON.stringify(input.breakdown),
       ...verifactu,
     },
   });
+}
+
+/** Emite la factura simplificada de una comanda totalmente pagada y la cierra. */
+async function issueInvoice(tx: Tx, orderId: number) {
+  const order = await tx.order.findUniqueOrThrow({
+    where: { id: orderId },
+    include: { lines: true, payments: true },
+  });
+  const breakdown = taxBreakdown(order.lines.map((l) => ({ grossCents: toCents(l.qty * l.unitPrice), taxRate: l.taxRate })));
+  const invoice = await createInvoice(tx, { breakdown, description: "Servicio de restauración", orderId });
   await tx.order.update({
     where: { id: orderId },
     data: {
       status: "PAID",
-      closedAt: issuedAt,
+      closedAt: invoice.issuedAt,
       paymentMethod: paymentSummary(order.payments.filter((p) => p.amount > 0).map((p) => p.method)),
     },
   });
-  await tx.table.update({ where: { id: order.tableId }, data: { status: "FREE" } });
+  if (order.tableId) await tx.table.update({ where: { id: order.tableId }, data: { status: "FREE" } });
   return invoice;
+}
+
+/**
+ * Cancela un pedido online ya cobrado y facturado: emite la rectificativa
+ * (R5, por diferencias: todo en negativo) y lo marca cancelado. La
+ * devolución del dinero la hace la nube por la pasarela.
+ */
+export function cancelPickupOrder(orderId: number) {
+  return serialized(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const order = await tx.order.findUnique({ where: { id: orderId }, include: { invoice: { include: { rectifiedBy: true } } } });
+        if (!order || order.channel !== "PICKUP") throw new HttpError(404, "Pedido no encontrado");
+        if (order.fulfillment === "CANCELLED" || order.invoice?.rectifiedBy) throw new HttpError(409, "Este pedido ya está cancelado");
+        if (order.fulfillment === "PICKED_UP") throw new HttpError(409, "El cliente ya ha recogido este pedido");
+        const original = order.invoice;
+        if (!original) throw new HttpError(409, "Este pedido aún no tiene factura");
+        const breakdown = (JSON.parse(original.breakdown) as TaxBreakdownItem[]).map((b) => ({
+          rate: b.rate,
+          baseCents: -b.baseCents,
+          quotaCents: -b.quotaCents,
+        }));
+        const rectification = await createInvoice(tx, {
+          breakdown,
+          description: `Anulación del pedido online nº ${order.onlineNumber}`,
+          rectifies: { id: original.id, numSerie: original.numSerie, issueDate: original.issueDate, issuerNif: original.issuerNif },
+        });
+        await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED", fulfillment: "CANCELLED" } });
+        return { orderId, rectificationId: rectification.id, onlineOrderId: order.onlineOrderId! };
+      },
+      { timeout: 20_000 },
+    ),
+  );
 }
 
 export interface PaymentInput {
@@ -147,7 +202,8 @@ export interface PaymentInput {
 
 export interface PaymentResult {
   orderId: number;
-  tableId: number;
+  /** null en pedidos para recoger */
+  tableId: number | null;
   paymentId: number;
   changeCents: number;
   refundCents: number;
@@ -291,7 +347,7 @@ export function cancelEmptyOrder(orderId: number) {
       if (!order) throw new HttpError(404, "Comanda no encontrada");
       if (order.lines.length || order.payments.length) throw new HttpError(409, "La comanda tiene productos o pagos");
       await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED", closedAt: new Date() } });
-      await tx.table.update({ where: { id: order.tableId }, data: { status: "FREE" } });
+      if (order.tableId) await tx.table.update({ where: { id: order.tableId }, data: { status: "FREE" } });
       return order;
     }),
   );

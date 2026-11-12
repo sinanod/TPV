@@ -53,6 +53,7 @@ export function TicketsPanel({ onClose }: { onClose: () => void }) {
               <div className="ticket-row">
                 <span>
                   <strong>{i.numSerie}</strong> · {time(i.issuedAt)} · {i.tableLabel}
+                  {i.rectifies && <em> · rectifica {i.rectifies}</em>}
                 </span>
                 <span className="strong">{euros(i.total)}</span>
               </div>

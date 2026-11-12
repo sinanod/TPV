@@ -240,8 +240,10 @@ ordersRouter.post(
 
     if (current.lines.length === 0 && current.payments.length === 0) {
       await cancelEmptyOrder(order.id);
-      const table = await prisma.table.findUniqueOrThrow({ where: { id: order.tableId }, include: { zone: true } });
-      emitEvent("table:updated", { table });
+      const table = order.tableId
+        ? await prisma.table.findUniqueOrThrow({ where: { id: order.tableId }, include: { zone: true } })
+        : null;
+      if (table) emitEvent("table:updated", { table });
       emitEvent("order:closed", { tableId: order.tableId, orderId: order.id });
       await orderChanged(order.id);
       return res.json({ table, invoice: null });
@@ -253,7 +255,9 @@ ordersRouter.post(
       waiterId: req.auth!.userId,
     });
     const receiptPrint = await publishPayment(result);
-    const table = await prisma.table.findUniqueOrThrow({ where: { id: order.tableId }, include: { zone: true } });
+    const table = order.tableId
+      ? await prisma.table.findUniqueOrThrow({ where: { id: order.tableId }, include: { zone: true } })
+      : null;
     res.json({
       table,
       invoice: result.invoiceId

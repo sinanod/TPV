@@ -49,14 +49,28 @@ export interface KitchenTicketInput {
   waiterName: string;
   at: Date;
   lines: { qty: number; name: string; note: string | null }[];
+  /** Pedido online para recoger: sale destacado, con la hora y el cliente */
+  pickup?: { number: number; at: Date; customerName: string; customerPhone: string; notes: string | null };
 }
 
 export function kitchenTicket(input: KitchenTicketInput): PrintDocument {
+  const p = input.pickup;
+  const header: Block[] = p
+    ? [
+        { t: "text", text: `PEDIDO ONLINE Nº ${p.number}`, align: "center", bold: true, large: true },
+        { t: "text", text: `RECOGER ${time(p.at)}`, align: "center", bold: true, large: true },
+        { t: "text", text: `${p.customerName} · ${p.customerPhone}`, align: "center" },
+        { t: "text", text: `Recibido ${time(input.at)}`, align: "center" },
+        ...(p.notes ? [{ t: "text", text: `> ${p.notes}`, bold: true } as Block] : []),
+      ]
+    : [
+        { t: "text", text: input.tableLabel, align: "center", bold: true, large: true },
+        { t: "text", text: `${input.waiterName} · ${time(input.at)}`, align: "center" },
+      ];
   return {
     blocks: [
       { t: "text", text: input.printerName.toUpperCase(), align: "center", bold: true, large: true },
-      { t: "text", text: input.tableLabel, align: "center", bold: true, large: true },
-      { t: "text", text: `${input.waiterName} · ${time(input.at)}`, align: "center" },
+      ...header,
       { t: "rule" },
       ...input.lines.flatMap((l): Block[] => [
         { t: "text", text: `${l.qty} x ${l.name}`, bold: true, large: true },
@@ -95,6 +109,8 @@ export interface ReceiptInput extends TicketHeader {
   payments: { method: string; amountCents: number; tenderedCents: number | null }[];
   /** URL del QR tributario; null si el restaurante no usa VERI*FACTU */
   qrUrl: string | null;
+  /** Rectificativa (R5): la factura que anula */
+  rectifies?: { numSerie: string; issueDate: string } | null;
 }
 
 const centered = (text: string): Block[] =>
@@ -145,7 +161,12 @@ export function receipt(input: ReceiptInput): PrintDocument {
       ...qr,
       ...headerBlocks(input),
       { t: "rule" },
-      { t: "text", text: "FACTURA SIMPLIFICADA", bold: true },
+      ...(input.rectifies
+        ? ([
+            { t: "text", text: "FACTURA RECTIFICATIVA", bold: true },
+            { t: "text", text: `Rectifica la factura ${input.rectifies.numSerie} de ${input.rectifies.issueDate.replace(/-/g, "/")}` },
+          ] as Block[])
+        : [{ t: "text", text: "FACTURA SIMPLIFICADA", bold: true } as Block]),
       { t: "row", left: `Nº ${input.numSerie}`, right: dateTime(input.issuedAt) },
       ...(who.length ? [{ t: "text", text: who.join(" · ") } as Block] : []),
       { t: "rule" },

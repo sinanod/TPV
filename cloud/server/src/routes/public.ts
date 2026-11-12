@@ -5,6 +5,7 @@ import { prisma } from "../db";
 import { h, HttpError } from "../lib/http";
 import { publicBaseUrl } from "../lib/urls";
 import { getPaymentProvider } from "../payments/providers";
+import { onOrderPaid } from "../onlineOrders/service";
 import { emitToDevices, emitToPortal } from "../realtime";
 
 // Páginas del cliente en la mesa (sin login): el token del QR identifica la
@@ -194,26 +195,35 @@ publicRouter.get(
   h(async (req, res) => {
     const payment = await prisma.onlinePayment.findUnique({
       where: { id: req.params.id },
-      include: { table: { include: { zone: true } }, tenant: { include: { settings: { select: PUBLIC_SETTINGS } } } },
+      include: {
+        table: { include: { zone: true } },
+        onlineOrder: { select: { number: true, token: true } },
+        tenant: { include: { settings: { select: PUBLIC_SETTINGS } } },
+      },
     });
     if (!payment) throw new HttpError(404, "Pago no encontrado");
 
     // Cuando el TPV cierra la cuenta, el ticket se envía al email del pago
     let receipt: { status: string } | null = null;
-    if (payment.email) {
+    if (payment.email && payment.orderLocalUuid) {
       const invoice = await prisma.invoice.findFirst({
         where: { tenantId: payment.tenantId, orderLocalUuid: payment.orderLocalUuid },
         include: { emails: { where: { to: payment.email } } },
       });
       receipt = invoice?.emails[0] ? { status: invoice.emails[0].status } : null;
     }
+    const table = payment.table;
+    const order = payment.onlineOrder;
     res.json({
       id: payment.id,
       status: payment.status,
       amountCents: payment.amountCents,
       restaurant: payment.tenant.settings?.tradeName || payment.tenant.name,
-      table: `${payment.table.zone.name} · Mesa ${payment.table.number}`,
-      tableToken: payment.table.qrToken,
+      // De una mesa (QR de la mesa) o de un pedido online para recoger
+      table: table ? `${table.zone.name} · Mesa ${table.number}` : null,
+      tableToken: table?.qrToken ?? null,
+      order: order ? { number: order.number, token: order.token } : null,
+      returnUrl: order ? `/pedido/${order.token}` : table ? `/m/${table.qrToken}?pago=${payment.id}` : "/",
       email: payment.email,
       registeredByRestaurant: !!payment.appliedAt,
       refundCents: payment.refundCents,
@@ -231,6 +241,10 @@ export async function markOnlinePaymentSucceeded(paymentId: string) {
   });
   if (!result.count) return false;
   const payment = await prisma.onlinePayment.findUniqueOrThrow({ where: { id: paymentId } });
+  if (payment.onlineOrderId) {
+    await onOrderPaid(payment.onlineOrderId);
+    return true;
+  }
   emitToDevices(payment.tenantId, "payments:pending");
   emitToPortal(payment.tenantId, "live:updated");
   return true;

@@ -61,6 +61,8 @@ export interface Settings {
   receiptPrinterId: number | null;
   business: BusinessInfo | null;
   ticket: TicketDesign;
+  /** Pedidos online para recoger (se activan en el portal; el TPV puede pausarlos) */
+  onlineOrders: { enabled: boolean; paused: boolean };
   verifactu: {
     enabled: boolean;
     environment: AeatEnvironment;
@@ -76,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   receiptPrinterId: null,
   business: null,
   ticket: DEFAULT_TICKET,
+  onlineOrders: { enabled: false, paused: false },
   verifactu: { enabled: false, environment: "TEST", endDate: null },
   sif: null,
 };

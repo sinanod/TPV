@@ -49,6 +49,7 @@ TPV de hostelería al estilo MissTipsi con dos niveles:
 | Estado de mesas, comandas, cobros | TPV local | local → nube (eventos) |
 | Facturas simplificadas y su registro VERI*FACTU (huella, QR) | TPV local (las genera) | local → nube, que las guarda tal cual y las remite a la AEAT |
 | Pagos desde el móvil del cliente | Nube (pasarela) | nube → local, el TPV los registra como un cobro más |
+| Pedidos online para recoger | Nube (web de pedidos + pasarela) | nube → local; el TPV los acepta solo, imprime la comanda y factura; los estados vuelven a la nube |
 | Impresoras USB instaladas en el PC | App de escritorio | local → nube (para elegirlas en el portal) |
 
 Con el TPV sin vincular, todo es local (modo autónomo, con los datos de demo
@@ -100,6 +101,12 @@ Eventos:
   que devolverlo porque la cuenta ya estaba cobrada).
 - `device.printers` → impresoras instaladas en el PC (las USB que ve la app
   de escritorio).
+- `online-order.registered` → el TPV ya tiene la comanda de un pedido online.
+- `online-order.status` → pedido online listo, recogido o cancelado (con el
+  motivo, que se le envía al cliente).
+
+`invoice.issued` también lleva las rectificativas (`type: "R5"`,
+`rectifiesUuid`), que se remiten a la AEAT igual que el resto.
 
 ### Bajada: configuración
 
@@ -219,7 +226,14 @@ Esto es lo que avala la propia AEAT (FAQ de diciembre de 2025): el TPV
 genera registro y QR, y otro componente del mismo sistema los remite sin
 alterarlos.
 
-Pendiente: facturas completas (F1), rectificativas y anulaciones.
+**Rectificativas**: cuando el restaurante cancela un pedido online ya
+cobrado, el TPV emite una rectificativa de factura simplificada (R5, «por
+diferencias»: los mismos importes en negativo) en su serie propia
+(`R-T1-2026-000001`), que identifica la factura que anula y va en la misma
+cadena de huellas. El registro valida contra el XSD oficial.
+
+Pendiente: facturas completas (F1), rectificativas de cobros en mesa y
+anulaciones de registros.
 
 ## Diseño del ticket
 
@@ -249,6 +263,44 @@ imagen en el HTML. Si el logo aún no ha llegado, el ticket sale sin él.
 como sin validez, en su impresora de tickets; el portal muestra cómo le fue a
 cada uno. El mismo logo y textos se usan en el email del ticket y en la
 página del QR de la mesa.
+
+## Pedidos online para recoger
+
+Cada restaurante tiene una web de pedidos en `/r/<slug>` (en el mismo
+despliegue que el portal): su carta con fotos, descripciones y **alérgenos**
+(obligatorios en la venta a distancia; un producto sin alérgenos declarados
+no se puede vender online), horas de recogida y pago online. La misma página
+se puede incrustar en la web del restaurante con un `<iframe>`
+(`/r/<slug>?embed=1`; solo esa ruta admite que la incrusten otras webs) o
+enlazarla desde Instagram, Google o un QR.
+
+```
+cliente ──pide y paga──▶ nube ──online-orders:pending──▶ TPV del restaurante
+                          │  ◀──── reclama el pedido (solo uno de sus TPV) ──┤
+                          │                                                  ├─ comanda a cocina/barra (por familias)
+                          │                                                  ├─ apunta el cobro → factura (VERI*FACTU) + ticket
+                          │  ◀──── online-order.registered / .status ────────┘
+                          └─ emails al cliente: confirmado · listo · cancelado (con devolución)
+```
+
+- **Se aceptan solos**: el TPV que lo recibe primero lo reclama en la nube
+  (operación atómica: si hay varios TPV, uno solo lo imprime) y la comanda
+  sale al momento. Todo el proceso es repetible: si algo falla a medias, el
+  siguiente intento sigue sin imprimir dos veces.
+- **Solo se cobra si puede llegar a cocina**: la web solo admite pedidos con
+  el horario abierto, sin pausa y con algún TPV del restaurante conectado.
+  Si aun así ningún TPV lo recoge en 5 minutos, se cancela y se devuelve el
+  dinero solo. Los pedidos sin pagar caducan a los 30 minutos.
+- **Horario**: por tramos y día de la semana, en hora de España peninsular.
+  Se pide mientras el tramo está abierto y se recoge dentro de ese tramo,
+  de 15 en 15 minutos a partir del tiempo de preparación.
+- **El precio lo pone la carta**, nunca el navegador; un pedido no puede
+  pasar de 3.000 € (límite de la factura simplificada).
+- **En el TPV**, «Pedidos online» (con aviso sonoro): listo (email al
+  cliente), recogido, o cancelar con motivo (rectificativa R5 y devolución
+  automática por la pasarela). También se pueden pausar los pedidos nuevos.
+- **Pasarela**: la misma interfaz `PaymentProvider` de los pagos en mesa,
+  ahora también con devoluciones. Hoy solo hay la de demostración.
 
 ## Emails al cliente
 
@@ -291,13 +343,15 @@ Los tokens de portal y de dispositivo no son intercambiables.
 - `GET /api/printers`, `POST /api/printers/:id/test`,
   `GET /api/print-jobs/failed`, `POST /api/print-jobs/:id/retry|dismiss`
 - `GET /api/dashboard/summary`
+- Pedidos online: `GET /api/online-orders`, `POST /api/online-orders/:id/ready|picked-up`,
+  `POST /api/online-orders/:id/cancel { reason }`, `POST /api/online-orders/pause { paused }`
 - Vinculación (sin PIN): `GET /api/setup/cloud`,
   `POST /api/setup/cloud/link`, `POST /api/setup/cloud/unlink`,
   `POST /api/setup/cloud/sync`
 
 Socket.IO `/realtime`: `table:updated`, `order:updated`, `order:sent`,
 `order:closed`, `config:updated`, `payment:online`,
-`print:failed`. `/print-agent`: solo para la app de escritorio.
+`print:failed`, `online-order:new`, `online-orders:updated`. `/print-agent`: solo para la app de escritorio.
 
 ## API de la nube (`cloud/server`, puerto 8080)
 
@@ -312,14 +366,21 @@ Socket.IO `/realtime`: `table:updated`, `order:updated`, `order:sent`,
   `GET /api/portal/settings`, `PUT /api/portal/settings/business|verifactu|certificate|online-payments|ticket`,
   `PUT|DELETE /api/portal/settings/ticket/logo`, `POST /api/portal/settings/ticket/test-print`,
   `DELETE /api/portal/settings/certificate`
+- Pedidos online (portal): `PUT /api/portal/settings/online-orders`,
+  `PUT /api/portal/settings/online-orders/slug`, `PUT|DELETE /api/portal/products/:id/image`,
+  `GET /api/portal/online-orders`, `POST /api/portal/online-orders/:id/refund`
 - Público (cliente en la mesa, sin login): `GET /api/public/tables/:token`,
   `GET /api/public/tables/:token/logo`,
-  `POST /api/public/tables/:token/payments`, `GET /api/public/payments/:id`
+  `POST /api/public/tables/:token/payments`, `GET /api/public/payments/:id`;
+  web de pedidos: `GET /api/public/r/:slug`, `POST /api/public/r/:slug/orders`,
+  `GET /api/public/orders/:token`, `GET /api/public/images/:id`
 - Sincronización: `POST /api/sync/register`, `GET /api/sync/config`,
   `POST /api/sync/events`, `GET /api/sync/online-payments`,
-  `GET /api/sync/ticket-logo`
+  `GET /api/sync/ticket-logo`, `GET /api/sync/online-orders`,
+  `POST /api/sync/online-orders/:id/claim`, `POST /api/sync/online-orders/pause`
 - Socket.IO `/portal` (token de portal): `live:updated`, `config:updated`,
   `devices:updated`. `/device` (token de dispositivo): `config:updated`,
-`payments:pending`, `print:sample-receipt` (con respuesta del TPV).
+`payments:pending`, `online-orders:pending`, `print:sample-receipt` (con
+respuesta del TPV). `/portal` también recibe `orders:updated`.
 
 Detalle de despliegue y operación: [`cloud/README.md`](./cloud/README.md).

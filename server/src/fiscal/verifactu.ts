@@ -146,6 +146,11 @@ export interface AltaInput {
   breakdown: TaxBreakdownItem[];
   previous: PreviousRecord | null;
   sif: SifInfo;
+  /**
+   * Rectificativa de una factura simplificada (R5) por diferencias: el
+   * desglose va en negativo y se identifica la factura rectificada.
+   */
+  rectifies?: { nif: string; numSerie: string; issueDate: string } | null;
 }
 
 export interface AltaRecord {
@@ -158,7 +163,8 @@ export interface AltaRecord {
 }
 
 /**
- * Registro de facturación de alta de una factura simplificada (F2).
+ * Registro de facturación de alta de una factura simplificada (F2) o de su
+ * rectificativa (R5).
  * El XML es el fragmento <sf:RegistroAlta> con su propio namespace: la nube
  * lo inserta tal cual en el envío a la AEAT, sin regenerarlo (la normativa
  * exige que el registro remitido sea exactamente el generado).
@@ -169,11 +175,12 @@ export function buildRegistroAlta(input: AltaInput): AltaRecord {
   const issueDate = formatInvoiceDate(input.issuedAt);
   const generationTimestamp = formatGenerationTimestamp(input.generatedAt);
 
+  const tipoFactura = input.rectifies ? "R5" : "F2";
   const hash = altaHash({
     IDEmisorFactura: input.issuerNif,
     NumSerieFactura: input.numSerie,
     FechaExpedicionFactura: issueDate,
-    TipoFactura: "F2",
+    TipoFactura: tipoFactura,
     CuotaTotal: formatCents(taxCents),
     ImporteTotal: formatCents(totalCents),
     Huella: input.previous?.hash ?? "",
@@ -213,7 +220,16 @@ export function buildRegistroAlta(input: AltaInput): AltaRecord {
     `<sf:FechaExpedicionFactura>${issueDate}</sf:FechaExpedicionFactura>` +
     "</sf:IDFactura>" +
     `<sf:NombreRazonEmisor>${esc(input.issuerName)}</sf:NombreRazonEmisor>` +
-    "<sf:TipoFactura>F2</sf:TipoFactura>" +
+    `<sf:TipoFactura>${tipoFactura}</sf:TipoFactura>` +
+    (input.rectifies
+      ? // «I»: por diferencias (importes en negativo), sin ImporteRectificacion
+        "<sf:TipoRectificativa>I</sf:TipoRectificativa>" +
+        "<sf:FacturasRectificadas><sf:IDFacturaRectificada>" +
+        `<sf:IDEmisorFactura>${esc(input.rectifies.nif)}</sf:IDEmisorFactura>` +
+        `<sf:NumSerieFactura>${esc(input.rectifies.numSerie)}</sf:NumSerieFactura>` +
+        `<sf:FechaExpedicionFactura>${input.rectifies.issueDate}</sf:FechaExpedicionFactura>` +
+        "</sf:IDFacturaRectificada></sf:FacturasRectificadas>"
+      : "") +
     `<sf:DescripcionOperacion>${esc(input.description)}</sf:DescripcionOperacion>` +
     `<sf:Desglose>${detalle}</sf:Desglose>` +
     `<sf:CuotaTotal>${formatCents(taxCents)}</sf:CuotaTotal>` +

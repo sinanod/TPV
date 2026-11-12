@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "../db";
 import { authenticateTenant, generateDeviceToken, hashDeviceToken, requireDevice } from "../auth";
 import { h, HttpError } from "../lib/http";
-import { buildConfigSnapshot } from "../lib/configSync";
+import { buildConfigSnapshot, bumpConfig, getTenantSettings } from "../lib/configSync";
+import { applyDeviceStatus, claimOrder, pendingForDevice } from "../onlineOrders/service";
 import { queueReceiptEmail } from "../email/sender";
 import { emitToPortal } from "../realtime";
 import { loginLimiter } from "./auth";
@@ -131,6 +132,8 @@ const invoiceIssuedEvent = z.object({
   at: z.coerce.date(),
   data: z.object({
     uuid: z.string().min(1),
+    type: z.enum(["F2", "R5"]).default("F2"),
+    rectifiesUuid: z.string().nullable().optional(),
     orderUuid: z.string().min(1),
     numSerie: z.string().min(1).max(60),
     issuedAt: z.coerce.date(),
@@ -184,7 +187,29 @@ const devicePrintersEvent = z.object({
   data: z.object({ systemPrinters: z.array(z.string().max(200)).max(100) }),
 });
 
+// Pedidos online: el TPV confirma que creó la comanda, y avisa de los
+// cambios de estado (listo, recogido o cancelado por el restaurante)
+const onlineOrderRegisteredEvent = z.object({
+  id: z.string().min(1),
+  type: z.literal("online-order.registered"),
+  at: z.coerce.date(),
+  data: z.object({ onlineOrderId: z.string().min(1), localOrderUuid: z.string().min(1) }),
+});
+
+const onlineOrderStatusEvent = z.object({
+  id: z.string().min(1),
+  type: z.literal("online-order.status"),
+  at: z.coerce.date(),
+  data: z.object({
+    onlineOrderId: z.string().min(1),
+    status: z.enum(["READY", "PICKED_UP", "CANCELLED"]),
+    reason: z.string().max(200).nullable().optional(),
+  }),
+});
+
 const syncEvent = z.discriminatedUnion("type", [
+  onlineOrderRegisteredEvent,
+  onlineOrderStatusEvent,
   tableStatusEvent,
   orderUpsertEvent,
   invoiceIssuedEvent,
@@ -197,6 +222,16 @@ type SyncEvent = z.infer<typeof syncEvent>;
 const eventsSchema = z.object({ events: z.array(z.unknown()).max(500) });
 
 async function applyEvent(tenantId: string, deviceId: string, event: SyncEvent) {
+  if (event.type === "online-order.registered") {
+    await prisma.onlineOrder.updateMany({
+      where: { id: event.data.onlineOrderId, tenantId, claimedByDeviceId: deviceId },
+      data: { localOrderUuid: event.data.localOrderUuid },
+    });
+    return;
+  }
+  if (event.type === "online-order.status") {
+    return applyDeviceStatus(tenantId, { ...event.data, at: event.at });
+  }
   if (event.type === "invoice.issued") return applyInvoice(tenantId, deviceId, event.data);
   if (event.type === "invoice.email") {
     const invoice = await prisma.invoice.findUnique({
@@ -311,6 +346,8 @@ async function applyInvoice(tenantId: string, deviceId: string, d: InvoiceData) 
         totalCents: d.totalCents,
         taxCents: d.taxCents,
         breakdown: d.breakdown,
+        type: d.type,
+        rectifiesLocalUuid: d.rectifiesUuid ?? null,
         tableLabel: d.tableLabel,
         waiterName: d.waiterName,
         lines: d.lines,
@@ -336,7 +373,8 @@ syncRouter.get(
   requireDevice,
   h(async (req, res) => {
     const pending = await prisma.onlinePayment.findMany({
-      where: { tenantId: req.tenantId!, status: "SUCCEEDED", appliedAt: null },
+      // Solo cobros de cuentas en mesa: los pedidos online tienen su propia cola
+      where: { tenantId: req.tenantId!, status: "SUCCEEDED", appliedAt: null, onlineOrderId: null },
       orderBy: { paidAt: "asc" },
     });
     res.json(
@@ -348,6 +386,39 @@ syncRouter.get(
         items: p.items ?? null,
       })),
     );
+  }),
+);
+
+// ---------- Pedidos online ----------
+
+syncRouter.get(
+  "/online-orders",
+  requireDevice,
+  h(async (req, res) => {
+    res.json(await pendingForDevice(req.tenantId!, req.deviceId!));
+  }),
+);
+
+// El TPV se queda con el pedido antes de imprimir la comanda (si hay varios
+// TPV, solo uno lo imprime)
+syncRouter.post(
+  "/online-orders/:id/claim",
+  requireDevice,
+  h(async (req, res) => {
+    res.json(await claimOrder(req.tenantId!, req.deviceId!, req.params.id));
+  }),
+);
+
+// Pausar o reanudar los pedidos online desde el TPV (cocina saturada)
+syncRouter.post(
+  "/online-orders/pause",
+  requireDevice,
+  h(async (req, res) => {
+    const { paused } = z.object({ paused: z.boolean() }).parse(req.body);
+    await getTenantSettings(req.tenantId!);
+    await prisma.tenantSettings.update({ where: { tenantId: req.tenantId! }, data: { onlineOrdersPaused: paused } });
+    await bumpConfig(req.tenantId!);
+    res.json({ paused });
   }),
 );
 

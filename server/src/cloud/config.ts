@@ -24,6 +24,7 @@ export interface ConfigSnapshot {
     business: BusinessInfo | null;
     /** No viene si la nube es anterior al diseño del ticket */
     ticket?: TicketDesign;
+    onlineOrders?: { enabled: boolean; paused: boolean };
     verifactu: { enabled: boolean; environment: AeatEnvironment; endDate: string | null };
     sif: SifProducer | null;
   };
@@ -131,6 +132,7 @@ export async function applyConfig(snapshot: ConfigSnapshot) {
         receiptPrinterId: st.receiptPrinterId ? (printerIds.get(st.receiptPrinterId) ?? null) : null,
         business: st.business,
         ticket: st.ticket ?? { ...DEFAULT_TICKET, footer: st.business?.ticketFooter ?? "" },
+        onlineOrders: st.onlineOrders ?? { enabled: false, paused: false },
         verifactu: st.verifactu,
         sif: st.sif,
       });

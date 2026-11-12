@@ -2,6 +2,8 @@ import nodemailer, { Transporter } from "nodemailer";
 import { prisma } from "../db";
 import { config } from "../config";
 import { renderReceiptEmail } from "./receipt";
+import { renderOrderEmail, OrderEmailData } from "./orderEmails";
+import { orderItems } from "../onlineOrders/service";
 
 const MAX_ATTEMPTS = 5;
 // Un ticket que no se ha podido mandar en una semana ya no tiene sentido enviarlo
@@ -39,7 +41,8 @@ async function sendOne(id: string, smtp: Transporter) {
     await prisma.emailMessage.update({ where: { id }, data: { status: "FAILED", lastError: "Caducado sin poder enviarse" } });
     return;
   }
-  const inv = msg.invoice;
+  if (msg.kind !== "RECEIPT") return sendOrderEmail(msg, smtp);
+  const inv = msg.invoice!;
   const s = msg.tenant.settings;
   const email = await renderReceiptEmail({
     businessName: s?.tradeName || msg.tenant.name,
@@ -62,6 +65,42 @@ async function sendOne(id: string, smtp: Transporter) {
       .filter((p) => p.amountCents > 0),
     qrUrl: inv.qrUrl,
   });
+  await deliver(msg, smtp, email);
+}
+
+type Message = { id: string; to: string; attempts: number };
+type Rendered = { subject: string; html: string; text: string; attachments: { filename: string; content: Buffer; cid: string }[] };
+
+async function sendOrderEmail(msg: Message & { kind: string; onlineOrderId: string | null }, smtp: Transporter) {
+  const order = await prisma.onlineOrder.findUniqueOrThrow({
+    where: { id: msg.onlineOrderId! },
+    include: { tenant: { include: { settings: true } } },
+  });
+  const s = order.tenant.settings;
+  const base = config.publicBaseUrl ?? `http://localhost:${config.port}`;
+  const email = renderOrderEmail({
+    kind: msg.kind as OrderEmailData["kind"],
+    restaurant: s?.tradeName || order.tenant.name,
+    address: s?.address ?? "",
+    phone: s?.phone ?? "",
+    pickupNote: s?.pickupNote ?? "",
+    number: order.number,
+    customerName: order.customerName,
+    pickupTime: new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" }).format(
+      order.pickupAt,
+    ),
+    items: orderItems(order.items),
+    totalCents: order.totalCents,
+    trackingUrl: `${base}/pedido/${order.token}`,
+    cancelReason: order.cancelReason,
+    refundStatus: order.refundStatus,
+    logo: s?.ticketLogo ? Buffer.from(s.ticketLogo) : null,
+  });
+  await deliver(msg, smtp, email);
+}
+
+async function deliver(msg: Message, smtp: Transporter, email: Rendered) {
+  const { id } = msg;
   try {
     await smtp.sendMail({ from: config.smtp!.from, to: msg.to, ...email });
     await prisma.emailMessage.update({

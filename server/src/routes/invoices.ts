@@ -6,6 +6,7 @@ import { h, HttpError } from "../http";
 import { invoiceEmailRequested } from "../cloud/sync";
 import { getSystemPrinters } from "../printing/agent";
 import { printReceipt, printTestPage, retryPrintJob } from "../printing/service";
+import { orderLabel } from "../orderLabel";
 
 export const invoicesRouter = Router();
 invoicesRouter.use(requireAuth);
@@ -27,18 +28,24 @@ invoicesRouter.get(
     const invoices = await prisma.invoice.findMany({
       where: { issuedAt: { gte: start, lt: end } },
       orderBy: { issuedAt: "desc" },
-      include: { order: { include: { table: { include: { zone: true } }, payments: true } } },
+      include: {
+        order: { include: { table: { include: { zone: true } }, payments: true } },
+        rectifies: { include: { order: { include: { table: { include: { zone: true } } } } } },
+      },
     });
     res.json(
       invoices.map((i) => ({
         id: i.id,
         uuid: i.uuid,
+        type: i.type,
         numSerie: i.numSerie,
         issuedAt: i.issuedAt,
         total: i.totalCents / 100,
-        tableLabel: `${i.order.table.zone.name} · Mesa ${i.order.table.number}`,
+        tableLabel: orderLabel((i.order ?? i.rectifies!.order)!),
+        // Rectificativa de un pedido online cancelado: anula esta factura
+        rectifies: i.rectifies?.numSerie ?? null,
         verifactu: i.chainSeq !== null,
-        payments: i.order.payments
+        payments: (i.order?.payments ?? [])
           .filter((p) => p.amount > 0)
           .map((p) => ({ method: p.method, amount: p.amount, email: p.email })),
       })),

@@ -110,6 +110,8 @@ export interface FailedPrintJob {
 }
 
 export interface InvoiceListItem {
+  type?: "F2" | "R5";
+  rectifies?: string | null;
   id: number;
   uuid: string;
   numSerie: string;
@@ -140,4 +142,27 @@ export interface DashboardSummary {
   revenueToday: number;
   averageTicket: number;
   tables: { free: number; occupied: number; billRequested: number };
+}
+
+/** Pedido online para recoger (llega solo y ya sale impreso en cocina) */
+export type Fulfillment = "RECEIVED" | "READY" | "PICKED_UP" | "CANCELLED";
+
+export interface OnlineOrder {
+  id: number;
+  number: number;
+  customerName: string;
+  customerPhone: string;
+  pickupAt: string;
+  notes: string | null;
+  fulfillment: Fulfillment;
+  createdAt: string;
+  total: number;
+  lines: { qty: number; name: string }[];
+  invoice: string | null;
+  rectification: string | null;
+}
+
+export interface OnlineOrdersResponse {
+  state: { enabled: boolean; paused: boolean; linked: boolean };
+  orders: OnlineOrder[];
 }

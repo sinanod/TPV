@@ -4,6 +4,7 @@ import { emitEvent } from "../realtime";
 import { getSettings, verifactuActive } from "../settings";
 import { bill, kitchenTicket, PrintDocument, receipt, sampleReceipt, testPage } from "./document";
 import { resolveImages } from "./logo";
+import { orderLabel } from "../orderLabel";
 import { toEscPos } from "./escpos";
 import { toHtml } from "./html";
 import { sendRaw } from "./network";
@@ -57,7 +58,6 @@ export function retryPrintJob(jobId: number) {
 }
 
 const lineTotalCents = (l: { qty: number; unitPrice: number }) => Math.round(l.qty * l.unitPrice * 100);
-const tableLabel = (t: { number: number; zone: { name: string } }) => `${t.zone.name} · Mesa ${t.number}`;
 
 /** Imprime en cada impresora las líneas de las familias que tiene asignadas. */
 export async function printKitchenTickets(orderId: number, lineIds: number[]): Promise<PrintResult[]> {
@@ -88,13 +88,23 @@ export async function printKitchenTickets(orderId: number, lineIds: number[]): P
       print(
         printer,
         "KITCHEN",
-        `Comanda ${tableLabel(order.table)}`,
+        `Comanda ${orderLabel(order)}`,
         kitchenTicket({
           printerName: printer.name,
-          tableLabel: tableLabel(order.table),
+          tableLabel: orderLabel(order),
           waiterName: order.waiter.name,
           at: new Date(),
           lines: lines.map((l) => ({ qty: l.qty, name: l.product.name, note: l.note })),
+          pickup:
+            order.channel === "PICKUP" && order.pickupAt
+              ? {
+                  number: order.onlineNumber ?? 0,
+                  at: order.pickupAt,
+                  customerName: order.customerName ?? "",
+                  customerPhone: order.customerPhone ?? "",
+                  notes: order.notes,
+                }
+              : undefined,
         }),
       ),
     ),
@@ -111,21 +121,20 @@ async function receiptPrinter() {
 export async function printReceipt(invoiceId: number): Promise<PrintResult | null> {
   const printer = await receiptPrinter();
   if (!printer) return null;
+  const orderInclude = {
+    table: { include: { zone: true } },
+    waiter: true,
+    lines: { orderBy: { createdAt: "asc" as const }, include: { product: true } },
+    payments: { orderBy: { createdAt: "asc" as const } },
+  };
   const invoice = await prisma.invoice.findUniqueOrThrow({
     where: { id: invoiceId },
-    include: {
-      order: {
-        include: {
-          table: { include: { zone: true } },
-          waiter: true,
-          lines: { orderBy: { createdAt: "asc" }, include: { product: true } },
-          payments: { orderBy: { createdAt: "asc" } },
-        },
-      },
-    },
+    include: { order: { include: orderInclude }, rectifies: { include: { order: { include: orderInclude } } } },
   });
   const { business, ticket } = await getSettings();
-  const o = invoice.order;
+  // La rectificativa de un pedido cancelado repite sus líneas en negativo
+  const o = invoice.order ?? invoice.rectifies!.order!;
+  const sign = invoice.type === "R5" ? -1 : 1;
   return print(
     printer,
     "RECEIPT",
@@ -135,19 +144,23 @@ export async function printReceipt(invoiceId: number): Promise<PrintResult | nul
       design: ticket,
       numSerie: invoice.numSerie,
       issuedAt: invoice.issuedAt,
-      tableLabel: tableLabel(o.table),
+      tableLabel: orderLabel(o),
       waiterName: o.waiter.name,
-      lines: o.lines.map((l) => ({ qty: l.qty, name: l.product.name, totalCents: lineTotalCents(l) })),
+      lines: o.lines.map((l) => ({ qty: sign * l.qty, name: l.product.name, totalCents: sign * lineTotalCents(l) })),
       breakdown: JSON.parse(invoice.breakdown),
       totalCents: invoice.totalCents,
-      payments: o.payments
-        .filter((p) => p.amount > 0)
-        .map((p) => ({
-          method: p.method,
-          amountCents: Math.round(p.amount * 100),
-          tenderedCents: p.tendered === null ? null : Math.round(p.tendered * 100),
-        })),
+      payments:
+        sign < 0
+          ? []
+          : o.payments
+              .filter((p) => p.amount > 0)
+              .map((p) => ({
+                method: p.method,
+                amountCents: Math.round(p.amount * 100),
+                tenderedCents: p.tendered === null ? null : Math.round(p.tendered * 100),
+              })),
       qrUrl: invoice.qrUrl,
+      rectifies: invoice.rectifies ? { numSerie: invoice.rectifies.numSerie, issueDate: invoice.rectifies.issueDate } : null,
     }),
   );
 }
@@ -168,11 +181,11 @@ export async function printBill(orderId: number): Promise<PrintResult | null> {
   return print(
     printer,
     "BILL",
-    `Cuenta ${tableLabel(order.table)}`,
+    `Cuenta ${orderLabel(order)}`,
     bill({
       business,
       design: ticket,
-      tableLabel: tableLabel(order.table),
+      tableLabel: orderLabel(order),
       at: new Date(),
       lines,
       totalCents: lines.reduce((s, l) => s + l.totalCents, 0),

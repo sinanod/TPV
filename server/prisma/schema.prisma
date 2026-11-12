@@ -103,8 +103,10 @@ model Order {
   // Identificador estable para sincronizar con la nube
   uuid          String      @unique @default(uuid())
   status        String      @default("OPEN")
-  tableId       Int
-  table         Table       @relation(fields: [tableId], references: [id])
+  // TABLE (en mesa) | PICKUP (pedido online para recoger, sin mesa)
+  channel       String      @default("TABLE")
+  tableId       Int?
+  table         Table?      @relation(fields: [tableId], references: [id])
   waiterId      Int
   waiter        User        @relation(fields: [waiterId], references: [id])
   lines         OrderLine[]
@@ -112,6 +114,16 @@ model Order {
   invoice       Invoice?
   // Resumen para listados: CASH | CARD | ONLINE | MIXED
   paymentMethod String?
+  // Pedido online para recoger
+  onlineOrderId String?     @unique
+  onlineNumber  Int?
+  customerName  String?
+  customerPhone String?
+  customerEmail String?
+  pickupAt      DateTime?
+  notes         String?
+  // RECEIVED | READY | PICKED_UP | CANCELLED
+  fulfillment   String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @default(now()) @updatedAt
   closedAt      DateTime?
@@ -205,9 +217,16 @@ model PaymentItem {
 model Invoice {
   id          Int      @id @default(autoincrement())
   uuid        String   @unique @default(uuid())
-  orderId     Int      @unique
-  order       Order    @relation(fields: [orderId], references: [id])
-  // Serie del dispositivo + año, p. ej. "T1-2026"
+  // F2: factura simplificada · R5: rectificativa de una simplificada (anula
+  // un pedido online cancelado, por diferencias con importes negativos)
+  type        String   @default("F2")
+  // Solo las F2 van ligadas a su comanda; la R5 apunta a la factura que rectifica
+  orderId     Int?     @unique
+  order       Order?   @relation(fields: [orderId], references: [id])
+  rectifiesId Int?     @unique
+  rectifies   Invoice? @relation("Rectificativa", fields: [rectifiesId], references: [id])
+  rectifiedBy Invoice? @relation("Rectificativa")
+  // Serie del dispositivo + año, p. ej. "T1-2026" (rectificativas: "R-T1-2026")
   series      String
   number      Int
   numSerie    String   @unique

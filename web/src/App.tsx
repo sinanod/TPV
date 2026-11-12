@@ -6,10 +6,12 @@ import { SummaryBar } from "./components/SummaryBar";
 import { Notices } from "./components/Notices";
 import { PrintAlerts } from "./components/PrintAlerts";
 import { TicketsPanel } from "./components/TicketsPanel";
+import { OnlineOrdersPanel } from "./components/OnlineOrdersPanel";
+import { newOrderChime } from "./lib/sound";
 import { euros, notify } from "./lib/notify";
 import { api, getStoredUser, getToken, setStoredUser, setToken } from "./lib/api";
 import { getSocket, disconnectSocket } from "./lib/socket";
-import type { Category, DashboardSummary, Table, User, Zone } from "./types";
+import type { Category, DashboardSummary, OnlineOrdersResponse, Table, User, Zone } from "./types";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -18,6 +20,9 @@ export default function App() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [showTickets, setShowTickets] = useState(false);
+  const [online, setOnline] = useState<OnlineOrdersResponse | null>(null);
+  const [showOnline, setShowOnline] = useState(false);
+  const loadOnline = () => api.onlineOrders().then(setOnline).catch(() => {});
 
   const zonesRef = useRef<Zone[]>([]);
   zonesRef.current = zones;
@@ -67,9 +72,22 @@ export default function App() {
       refresh();
     };
     socket.on("payment:online", onOnlinePayment);
+    // Pedido online nuevo: ya ha salido la comanda en cocina; aviso sonoro y en pantalla
+    const onNewOrder = (e: { number: number }) => {
+      newOrderChime();
+      notify("success", `Nuevo pedido online nº ${e.number}: la comanda ya está en cocina`, { duration: 15000 });
+      loadOnline();
+    };
+    socket.on("online-order:new", onNewOrder);
+    socket.on("online-orders:updated", loadOnline);
+    socket.on("config:updated", loadOnline);
+    loadOnline();
 
     return () => {
       socket.off("payment:online", onOnlinePayment);
+      socket.off("online-order:new", onNewOrder);
+      socket.off("online-orders:updated", loadOnline);
+      socket.off("config:updated", loadOnline);
       socket.off("table:updated", refresh);
       socket.off("order:updated", refresh);
       socket.off("order:closed", refresh);
@@ -104,6 +122,16 @@ export default function App() {
         <h1>TPV — {user.name || "Panel de control"}</h1>
         <div className="header-actions">
           <PrintAlerts />
+          {online?.state.linked && (online.state.enabled || online.orders.length > 0) && (
+            <button className="online-orders-button" onClick={() => setShowOnline(true)}>
+              Pedidos online
+              {(() => {
+                const pending = online.orders.filter((o) => o.fulfillment === "RECEIVED" || o.fulfillment === "READY").length;
+                return pending > 0 ? <span className="count-badge">{pending}</span> : null;
+              })()}
+              {online.state.paused && <span className="paused-tag">en pausa</span>}
+            </button>
+          )}
           <button className="link" onClick={() => setShowTickets(true)}>
             Tickets
           </button>
@@ -124,6 +152,9 @@ export default function App() {
         )}
       </div>
       {showTickets && <TicketsPanel onClose={() => setShowTickets(false)} />}
+      {showOnline && online && (
+        <OnlineOrdersPanel data={online} onChanged={loadOnline} onClose={() => setShowOnline(false)} />
+      )}
       <Notices />
     </div>
   );

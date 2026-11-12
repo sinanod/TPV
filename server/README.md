@@ -53,6 +53,14 @@ Sin vincular, se puede probar todo menos VERI*FACTU (sin datos fiscales no
 hay registro): da de alta impresoras en la tabla `Printer` y asígnalas a las
 familias (`Category.printerId`).
 
+## Pedidos online
+
+`src/cloud/sync.ts` recoge los pedidos online pagados (aviso por socket y
+consulta cada minuto), los reclama en la nube, crea la comanda «para
+recoger» (sin mesa), la imprime por familias, apunta el cobro online (que
+emite la factura) y lo confirma. `src/routes/onlineOrders.ts`: listo,
+recogido, cancelar (rectificativa R5 en `src/billing.ts`) y pausa.
+
 ## Tests
 
 ```bash

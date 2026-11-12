@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { io, Socket } from "socket.io-client";
 import { prisma } from "../db";
 import { HttpError } from "../http";
@@ -8,6 +9,7 @@ import {
   enqueueDevicePrinters,
   enqueueInvoice,
   enqueueInvoiceEmail,
+  enqueueOnlineOrderRegistered,
   enqueueOrder,
   enqueuePaymentApplied,
   enqueueSnapshot,
@@ -16,7 +18,7 @@ import {
 import { publishPayment } from "../payments";
 import { registerPayment } from "../billing";
 import { getSettings, saveSettings } from "../settings";
-import { printSampleReceipt } from "../printing/service";
+import { printKitchenTickets, printSampleReceipt } from "../printing/service";
 
 const FLUSH_INTERVAL_MS = 10_000;
 // Redes de seguridad por si se pierde algún aviso por socket
@@ -25,7 +27,15 @@ const ONLINE_PAYMENTS_POLL_INTERVAL_MS = 60_000;
 const BATCH_SIZE = 200;
 const OPEN_STATUSES = ["OPEN", "SENT", "SERVED"];
 
-const state = { connected: false, flushing: false, pulling: false, pullAgain: false, applyingPayments: false };
+const state = {
+  connected: false,
+  flushing: false,
+  pulling: false,
+  pullAgain: false,
+  applyingPayments: false,
+  applyingOrders: false,
+  ordersAgain: false,
+};
 let socket: Socket | null = null;
 let timers: NodeJS.Timeout[] = [];
 let kickTimer: NodeJS.Timeout | null = null;
@@ -138,6 +148,157 @@ async function configUpToDate(timeoutMs = 15_000) {
   while (state.pulling && Date.now() - start < timeoutMs) await new Promise((r) => setTimeout(r, 100));
 }
 
+// ---------- Pedidos online para recoger ----------
+
+interface PendingOnlineOrder {
+  id: string;
+  number: number;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  notes: string;
+  pickupAt: string;
+  items: { productId: string; name: string; qty: number; unitCents: number; taxRate: number }[];
+  totalCents: number;
+  paymentId: string | null;
+}
+
+/** Usuario interno al que se asignan los pedidos online (no puede entrar al TPV). */
+async function onlineOrdersUserId() {
+  const existing = await prisma.user.findFirst({ where: { role: "SYSTEM", cloudId: null } });
+  if (existing) return existing.id;
+  const created = await prisma.user.create({
+    data: { name: "Pedido online", role: "SYSTEM", active: false, pin: crypto.randomBytes(16).toString("hex") },
+  });
+  return created.id;
+}
+
+/**
+ * Registra un pedido online: lo reclama en la nube (si hay varios TPV, solo
+ * uno se lo queda), crea la comanda, la imprime en cocina/barra, apunta el
+ * cobro (que emite la factura e imprime el ticket) y confirma a la nube.
+ * Cada paso es repetible: si algo falla a medias, el siguiente intento
+ * continúa donde se quedó sin imprimir dos veces.
+ */
+async function registerOnlineOrder(link: { cloudUrl: string; deviceToken: string }, o: PendingOnlineOrder) {
+  let order = await prisma.order.findUnique({ where: { onlineOrderId: o.id } });
+  if (!order) {
+    try {
+      await cloudRequest(link.cloudUrl, `/api/sync/online-orders/${o.id}/claim`, { method: "POST", token: link.deviceToken });
+    } catch (e) {
+      if (e instanceof CloudError && e.status === 409) return; // otro TPV se lo ha quedado
+      throw e;
+    }
+    let products = await prisma.product.findMany({ where: { cloudId: { in: o.items.map((i) => i.productId) } } });
+    if (products.length < new Set(o.items.map((i) => i.productId)).size) {
+      // Un producto recién creado en el portal que aún no ha llegado
+      await configUpToDate();
+      products = await prisma.product.findMany({ where: { cloudId: { in: o.items.map((i) => i.productId) } } });
+    }
+    const byCloudId = new Map(products.map((p) => [p.cloudId!, p.id]));
+    const missing = o.items.find((i) => !byCloudId.has(i.productId));
+    if (missing) throw new Error(`Pedido online nº ${o.number}: el producto «${missing.name}» no está en la carta de este TPV`);
+
+    order = await prisma.order.create({
+      data: {
+        channel: "PICKUP",
+        status: "SENT",
+        waiterId: await onlineOrdersUserId(),
+        onlineOrderId: o.id,
+        onlineNumber: o.number,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        customerEmail: o.customerEmail,
+        pickupAt: new Date(o.pickupAt),
+        notes: o.notes || null,
+        fulfillment: "RECEIVED",
+        lines: {
+          create: o.items.map((i) => ({
+            productId: byCloudId.get(i.productId)!,
+            qty: i.qty,
+            // El precio que pagó el cliente, aunque la carta haya cambiado después
+            unitPrice: i.unitCents / 100,
+            taxRate: i.taxRate,
+            status: "PENDING",
+          })),
+        },
+      },
+    });
+    emitEvent("online-order:new", { orderId: order.id, number: o.number });
+  }
+
+  // Primero la comanda: la cocina no tiene que esperar a nada más
+  const toPrint = await prisma.orderLine.findMany({ where: { orderId: order.id, status: "PENDING" }, select: { id: true } });
+  if (toPrint.length) {
+    const ids = toPrint.map((l) => l.id);
+    await prisma.orderLine.updateMany({ where: { id: { in: ids } }, data: { status: "SENT" } });
+    await printKitchenTickets(order.id, ids);
+  }
+
+  // El cobro ya está hecho en la nube: se apunta (idempotente) y emite la factura
+  if (o.paymentId) {
+    const result = await registerPayment(order.id, {
+      method: "ONLINE",
+      amountCents: o.totalCents,
+      email: o.customerEmail,
+      onlinePaymentId: o.paymentId,
+    });
+    if (!result.duplicate) await publishPayment(result);
+  }
+
+  await enqueueOnlineOrderRegistered(o.id, order.uuid);
+  await orderChanged(order.id);
+  emitEvent("online-orders:updated", {});
+}
+
+export async function applyOnlineOrders() {
+  if (state.applyingOrders) {
+    state.ordersAgain = true;
+    return;
+  }
+  state.applyingOrders = true;
+  try {
+    do {
+      state.ordersAgain = false;
+      const link = await getLink();
+      if (!link) return;
+      const pending = await cloudRequest<PendingOnlineOrder[]>(link.cloudUrl, "/api/sync/online-orders", {
+        token: link.deviceToken,
+      });
+      for (const o of pending) {
+        try {
+          await registerOnlineOrder(link, o);
+        } catch (e) {
+          console.error("[pedidos online]", o.id, e);
+          await setError(describe(e));
+        }
+      }
+    } while (state.ordersAgain);
+  } catch (e) {
+    await setError(describe(e));
+  } finally {
+    state.applyingOrders = false;
+  }
+}
+
+/** Pausar o reanudar los pedidos online desde el TPV (cocina saturada). */
+export async function setOnlineOrdersPaused(paused: boolean) {
+  const link = await getLink();
+  if (!link) throw new HttpError(409, "Este TPV no está vinculado al portal");
+  try {
+    await cloudRequest(link.cloudUrl, "/api/sync/online-orders/pause", {
+      method: "POST",
+      token: link.deviceToken,
+      body: { paused },
+    });
+  } catch (e) {
+    throw new HttpError(502, describe(e));
+  }
+  const settings = await getSettings();
+  await saveSettings(prisma, { ...settings, onlineOrders: { ...settings.onlineOrders, paused } });
+  emitEvent("online-orders:updated", {});
+}
+
 // ---------- Pagos del cliente desde su móvil ----------
 
 interface PendingOnlinePayment {
@@ -205,6 +366,7 @@ async function onConnected() {
   await setError(null);
   await pullConfig();
   await applyOnlinePayments();
+  await applyOnlineOrders();
   await enqueueSnapshot();
   await flush();
 }
@@ -236,6 +398,7 @@ export async function startSync() {
   });
   socket.on("config:updated", () => void pullConfig());
   socket.on("payments:pending", () => void applyOnlinePayments());
+  socket.on("online-orders:pending", () => void applyOnlineOrders());
   // Desde el portal, al ajustar el diseño del ticket
   socket.on("print:sample-receipt", async (_payload: unknown, ack?: (r: unknown) => void) => {
     try {
@@ -250,6 +413,9 @@ export async function startSync() {
     setInterval(() => void flush(), FLUSH_INTERVAL_MS),
     setInterval(() => void pullConfig(), CONFIG_POLL_INTERVAL_MS),
     setInterval(() => void applyOnlinePayments(), ONLINE_PAYMENTS_POLL_INTERVAL_MS),
+    // Red de seguridad por si se pierde el aviso: la nube devuelve el dinero si
+    // ningún TPV recoge un pedido en 5 minutos
+    setInterval(() => void applyOnlineOrders(), ONLINE_PAYMENTS_POLL_INTERVAL_MS),
   ];
 }
 

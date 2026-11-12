@@ -21,6 +21,12 @@ export function isDeviceOnline(deviceId: string) {
   return (onlineDevices.get(deviceId) ?? 0) > 0;
 }
 
+/** Algún TPV del restaurante está conectado ahora (si no, un pedido online no llegaría a cocina). */
+export async function isTenantOnline(tenantId: string) {
+  if (!deviceNs) return false;
+  return (await deviceNs.in(`t:${tenantId}`).fetchSockets()).length > 0;
+}
+
 export function initRealtime(httpServer: HttpServer) {
   const io = new Server(httpServer, {
     cors: config.corsOrigins.length ? { origin: config.corsOrigins } : undefined,

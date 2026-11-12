@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { hashPassword } from "../auth";
+import { ensureTenantSlug } from "../lib/slug";
 
 // Alta y gestión de restaurantes. Solo la usa el operador de la plataforma;
 // no existe registro público.
@@ -69,19 +70,41 @@ async function seedDemoConfig(tenantId: string) {
   const bebidas = await prisma.category.create({ data: { tenantId, name: "Bebidas", printerId: barra.id, sortOrder: 0 } });
   const comida = await prisma.category.create({ data: { tenantId, name: "Comida", printerId: cocina.id, sortOrder: 1 } });
   const postres = await prisma.category.create({ data: { tenantId, name: "Postres", printerId: cocina.id, sortOrder: 2 } });
+  // Con sus alérgenos declarados, para poder venderlos online
+  const products: [string, string, number, string[], string?][] = [
+    [bebidas.id, "Caña", 2.2, ["gluten"], "Cerveza de barril, 20 cl"],
+    [bebidas.id, "Agua", 1.5, [], "Botella de 50 cl"],
+    [bebidas.id, "Refresco", 2.5, [], "Lata de 33 cl"],
+    [bebidas.id, "Vino de la casa", 3.0, ["sulfitos"]],
+    [comida.id, "Patatas bravas", 6.5, ["huevos", "mostaza"], "Con salsa brava y alioli"],
+    [comida.id, "Tortilla española", 7.0, ["huevos"], "Jugosa, con cebolla"],
+    [comida.id, "Ensalada mixta", 8.5, ["pescado", "huevos"], "Lechuga, tomate, atún y huevo"],
+    [comida.id, "Hamburguesa", 11.0, ["gluten", "lacteos", "sesamo", "mostaza"], "Ternera, queso y patatas"],
+    [postres.id, "Tarta de queso", 4.5, ["lacteos", "huevos", "gluten"], "Casera"],
+    [postres.id, "Flan casero", 3.5, ["lacteos", "huevos"]],
+  ];
   await prisma.product.createMany({
-    data: [
-      { tenantId, categoryId: bebidas.id, name: "Caña", price: 2.2 },
-      { tenantId, categoryId: bebidas.id, name: "Agua", price: 1.5 },
-      { tenantId, categoryId: bebidas.id, name: "Refresco", price: 2.5 },
-      { tenantId, categoryId: bebidas.id, name: "Vino de la casa", price: 3.0 },
-      { tenantId, categoryId: comida.id, name: "Patatas bravas", price: 6.5 },
-      { tenantId, categoryId: comida.id, name: "Tortilla española", price: 7.0 },
-      { tenantId, categoryId: comida.id, name: "Ensalada mixta", price: 8.5 },
-      { tenantId, categoryId: comida.id, name: "Hamburguesa", price: 11.0 },
-      { tenantId, categoryId: postres.id, name: "Tarta de queso", price: 4.5 },
-      { tenantId, categoryId: postres.id, name: "Flan casero", price: 3.5 },
-    ],
+    data: products.map(([categoryId, name, price, allergens, description], sortOrder) => ({
+      tenantId,
+      categoryId,
+      name,
+      price,
+      sortOrder,
+      allergens,
+      description: description ?? "",
+      // La caña no se vende para llevar
+      onlineAvailable: name !== "Caña",
+    })),
+  });
+  // Horario de pedidos online de ejemplo (los pedidos se activan en el portal)
+  const lunchAndDinner = [
+    ["12:30", "16:00"],
+    ["20:00", "23:30"],
+  ];
+  await prisma.tenantSettings.upsert({
+    where: { tenantId },
+    create: { tenantId, onlineOrderHours: Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, lunchAndDinner])) },
+    update: {},
   });
 
   await prisma.staff.createMany({
@@ -114,12 +137,14 @@ async function create(args: Args) {
     },
   });
   if (args.demo) await seedDemoConfig(tenant.id);
+  const slug = await ensureTenantSlug(tenant.id);
 
   console.log("Restaurante creado:");
   console.log(`  Nombre:      ${tenant.name}`);
   console.log(`  Usuario:     ${tenant.username}`);
   console.log(`  Contraseña:  ${password}`);
   console.log(`  PIN encargado (TPV local): ${adminPin}`);
+  console.log(`  Página de pedidos: /r/${slug} (se activa desde el portal)`);
   if (args.demo) console.log("  Con carta, mesas y personal de demostración.");
   console.log("Entrega estas credenciales al restaurante por un canal seguro; la contraseña no se vuelve a mostrar.");
 }

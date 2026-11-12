@@ -18,6 +18,9 @@ Qué hace el portal:
   si activa VERI*FACTU y sube su certificado.
 - **Diseño del ticket**: logo, textos de cabecera y pie, qué datos se
   muestran, con vista previa y ticket de prueba en la impresora del local.
+- **Pedidos online para recoger**: activarlos, horario, tiempo de
+  preparación, pausa, la dirección de su web de pedidos y el código para
+  incrustarla; carta online con fotos y alérgenos; lista de pedidos.
 - **QR de las mesas**: hoja imprimible; el cliente escanea, ve la cuenta y
   paga desde su móvil (`/m/<token>`, página pública sin login).
 - **Dispositivos**: servidores locales vinculados y revocación.
@@ -230,7 +233,41 @@ puede hacer el software por ti:
   efecto al acabar el año.
 
 Pendiente en el software: factura completa (F1, obligatoria por encima de
-3.000 € o si el cliente la pide), rectificativas y anulaciones.
+3.000 € o si el cliente la pide), rectificativas de cobros en mesa y
+anulaciones de registros. Las cancelaciones de pedidos online ya emiten su
+rectificativa (R5).
+
+## Web de pedidos de cada restaurante
+
+No hace falta desplegar nada por restaurante: la web de pedidos es parte de
+este mismo servicio. Cada restaurante la activa en el portal (Ajustes →
+Pedidos online) y tiene:
+
+- **Su dirección**: `https://<tu-portal>/r/<slug>` (el slug se cambia en el
+  portal). Para enlazarla desde Instagram, Google Business Profile o un QR.
+- **El código para su web**: un `<iframe>` que se pega en WordPress, Wix o
+  cualquier web. Solo `/r/...` se puede incrustar en otras webs; el resto del
+  portal no (cabecera `frame-ancestors`).
+
+Antes de activarlo en producción:
+
+- **Pasarela de pago real**: los pedidos se cobran al hacerlos y la pasarela
+  de demostración no cobra. Hay que implementar `PaymentProvider` (cobro,
+  notificación de pago y devolución) para la que elijas; con varios
+  restaurantes, Stripe Connect es lo más sencillo (cada uno cobra en su
+  cuenta); Redsys, si prefieren el TPV virtual de su banco.
+- **`PUBLIC_BASE_URL`** con la dirección definitiva: va en los enlaces de
+  los emails y en el QR.
+- **Dominio propio** (opcional, p. ej. `pedidos.tuplataforma.es`): se añade
+  a la Web App con su certificado gestionado gratuito de App Service. Si más
+  adelante quieres que cada restaurante use el suyo (`pedir.barpepe.es`),
+  pon Azure Front Door delante: gestiona los certificados de muchos
+  dominios, cachea las fotos y filtra bots (WAF).
+
+Sobre la capacidad: las fotos de la carta se guardan en PostgreSQL y se
+sirven con caché de un año (cada foto nueva cambia de dirección), así que
+el navegador o una CDN solo las piden una vez. Si la carta crece mucho,
+moverlas a Azure Blob Storage es un cambio localizado.
 
 ## Limitaciones conocidas y siguientes pasos
 
@@ -240,8 +277,11 @@ Pendiente en el software: factura completa (F1, obligatoria por encima de
   importes parciales, aviso de los que hay que devolver) ya está hecho.
 - **Una sola instancia**: el estado «conectado» de los TPV se guarda en
   memoria. Para escalar horizontalmente hay que añadir Azure Cache for Redis
-  con el adaptador Redis de Socket.IO. Una instancia B1 aguanta de sobra
-  decenas de restaurantes.
+  con el adaptador Redis de Socket.IO (la comprobación de «hay un TPV
+  conectado» de la web de pedidos ya funciona con varias instancias con ese
+  adaptador). Una instancia B1 aguanta de sobra decenas de restaurantes;
+  con la web de pedidos abierta al público, conviene al menos B2/P0v3 para
+  los picos de comida y cena.
 - **Secretos en App Settings**: `DATABASE_URL`, `JWT_SECRET`,
   `CERT_ENCRYPTION_KEY` y `SMTP_PASS` están cifrados
   en reposo por App Service. Para más aislamiento, moverlos a Key Vault con

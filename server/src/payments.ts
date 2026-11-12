@@ -14,10 +14,13 @@ export async function publishPayment(result: PaymentResult): Promise<PrintResult
   await orderChanged(result.orderId);
   if (!result.invoiceId) return null;
 
-  const table = await prisma.table.findUniqueOrThrow({ where: { id: result.tableId }, include: { zone: true } });
-  emitEvent("table:updated", { table });
+  // Los pedidos para recoger no tienen mesa que liberar
+  if (result.tableId !== null) {
+    const table = await prisma.table.findUniqueOrThrow({ where: { id: result.tableId }, include: { zone: true } });
+    emitEvent("table:updated", { table });
+    await tableChanged(result.tableId);
+  }
   emitEvent("order:closed", { tableId: result.tableId, orderId: result.orderId });
-  await tableChanged(result.tableId);
   await invoiceIssued(result.invoiceId);
   return printReceipt(result.invoiceId).catch((e) => {
     console.error("[impresión] ticket", e);

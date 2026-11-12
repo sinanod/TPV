@@ -183,6 +183,7 @@ portalRouter.get(
         payments: i.payments,
         qrUrl: i.qrUrl,
         environment: i.environment,
+        type: i.type,
         aeatStatus: i.aeatStatus,
         aeatErrorCode: i.aeatErrorCode,
         aeatError: i.aeatError,
@@ -228,7 +229,8 @@ portalRouter.get(
   "/online-payments",
   h(async (req, res) => {
     const payments = await prisma.onlinePayment.findMany({
-      where: { tenantId: req.tenantId!, status: "SUCCEEDED" },
+      // Pagos de cuentas en mesa; los de pedidos online van con sus pedidos
+      where: { tenantId: req.tenantId!, status: "SUCCEEDED", tableId: { not: null } },
       orderBy: { paidAt: "desc" },
       take: 100,
       include: { table: { include: { zone: true } } },
@@ -236,7 +238,7 @@ portalRouter.get(
     res.json(
       payments.map((p) => ({
         id: p.id,
-        tableLabel: `${p.table.zone.name} · Mesa ${p.table.number}`,
+        tableLabel: p.table ? `${p.table.zone.name} · Mesa ${p.table.number}` : "",
         amountCents: p.amountCents,
         email: p.email,
         paidAt: p.paidAt,

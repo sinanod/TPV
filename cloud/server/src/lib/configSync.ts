@@ -73,6 +73,8 @@ export async function buildConfigSnapshot(tenantId: string, deviceId: string) {
           }
         : null,
       ticket: ticketDesign(settings),
+      // Para el panel de pedidos del TPV (el botón de pausa)
+      onlineOrders: { enabled: settings.onlineOrdersEnabled, paused: settings.onlineOrdersPaused },
       verifactu: {
         enabled: settings.verifactuEnabled,
         environment: settings.verifactuEnvironment,

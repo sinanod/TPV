@@ -1,5 +1,6 @@
 import { prisma } from "../db";
 import { paidQtyByLine } from "../billing";
+import { orderLabel } from "../orderLabel";
 
 const OPEN_STATUSES = ["OPEN", "SENT", "SERVED"];
 const toCents = (n: number) => Math.round(n * 100);
@@ -57,8 +58,8 @@ export async function enqueueOrder(orderId: number) {
 
   await enqueue(`order:${order.uuid}`, "order.upsert", {
     localUuid: order.uuid,
-    tableId: order.table.cloudId,
-    tableLabel: `${order.table.zone.name} · Mesa ${order.table.number}`,
+    tableId: order.table?.cloudId ?? null,
+    tableLabel: orderLabel(order),
     waiterName: order.waiter.name,
     status: order.status,
     paymentMethod: order.paymentMethod,
@@ -88,24 +89,29 @@ export async function enqueueOrder(orderId: number) {
  * deduplica con otros eventos, y la cola respeta el orden de la cadena.
  */
 export async function enqueueInvoice(invoiceId: number) {
+  const orderInclude = {
+    table: { include: { zone: true } },
+    waiter: true,
+    lines: { include: { product: true }, orderBy: { createdAt: "asc" as const } },
+    payments: { orderBy: { createdAt: "asc" as const } },
+  };
   const invoice = await prisma.invoice.findUniqueOrThrow({
     where: { id: invoiceId },
-    include: {
-      order: {
-        include: {
-          table: { include: { zone: true } },
-          waiter: true,
-          lines: { include: { product: true }, orderBy: { createdAt: "asc" } },
-          payments: { orderBy: { createdAt: "asc" } },
-        },
-      },
-    },
+    include: { order: { include: orderInclude }, rectifies: { include: { order: { include: orderInclude } } } },
   });
-  const o = invoice.order;
-  const emails = [...new Set(o.payments.map((p) => p.email?.trim().toLowerCase()).filter((e): e is string => !!e))];
+  // Una rectificativa (R5) no tiene comanda propia: es la de la factura que anula
+  const isRectification = invoice.type === "R5";
+  const o = invoice.order ?? invoice.rectifies!.order!;
+  const sign = isRectification ? -1 : 1;
+  // El ticket se envía por email al cobrar; de la rectificativa ya avisa la nube al cancelar el pedido
+  const emails = isRectification
+    ? []
+    : [...new Set(o.payments.map((p) => p.email?.trim().toLowerCase()).filter((e): e is string => !!e))];
 
   await enqueue(`invoice:${invoice.uuid}`, "invoice.issued", {
     uuid: invoice.uuid,
+    type: invoice.type,
+    rectifiesUuid: invoice.rectifies?.uuid ?? null,
     orderUuid: o.uuid,
     numSerie: invoice.numSerie,
     issuedAt: invoice.issuedAt.toISOString(),
@@ -113,16 +119,16 @@ export async function enqueueInvoice(invoiceId: number) {
     totalCents: invoice.totalCents,
     taxCents: invoice.taxCents,
     breakdown: JSON.parse(invoice.breakdown),
-    tableLabel: `${o.table.zone.name} · Mesa ${o.table.number}`,
+    tableLabel: orderLabel(o),
     waiterName: o.waiter.name,
     lines: o.lines.map((l) => ({
       name: l.product.name,
-      qty: l.qty,
+      qty: sign * l.qty,
       unitPrice: l.unitPrice,
       taxRate: l.taxRate,
-      totalCents: toCents(l.qty * l.unitPrice),
+      totalCents: sign * toCents(l.qty * l.unitPrice),
     })),
-    payments: o.payments.map(paymentPayload),
+    payments: isRectification ? [] : o.payments.map(paymentPayload),
     emails,
     verifactu:
       invoice.chainSeq === null
@@ -150,6 +156,20 @@ export async function enqueuePaymentApplied(data: {
   localPaymentUuid: string | null;
 }) {
   await enqueue(`online-payment:${data.onlinePaymentId}`, "payment.applied", data);
+}
+
+/** Pedido online: el TPV ya tiene la comanda (la nube deja de ofrecérselo). */
+export async function enqueueOnlineOrderRegistered(onlineOrderId: string, localOrderUuid: string) {
+  await enqueue(`online-order-registered:${onlineOrderId}`, "online-order.registered", { onlineOrderId, localOrderUuid });
+}
+
+/** Pedido online listo, recogido o cancelado (la nube avisa al cliente y, si se cancela, le devuelve el dinero). */
+export async function enqueueOnlineOrderStatus(
+  onlineOrderId: string,
+  status: "READY" | "PICKED_UP" | "CANCELLED",
+  reason: string | null = null,
+) {
+  await enqueue(`online-order-status:${onlineOrderId}:${status}`, "online-order.status", { onlineOrderId, status, reason });
 }
 
 /** Impresoras instaladas en el PC: el portal las ofrece al configurar impresoras USB. */

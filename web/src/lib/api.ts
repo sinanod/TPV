@@ -5,6 +5,7 @@ import type {
   DashboardSummary,
   FailedPrintJob,
   InvoiceListItem,
+  OnlineOrdersResponse,
   InvoiceRef,
   Order,
   PaymentResponse,
@@ -92,6 +93,13 @@ export const api = {
   ) => request<PaymentResponse>(`/orders/${orderId}/payments`, { method: "POST", body: JSON.stringify(data) }),
   printBill: (orderId: number) => request<PrintResult>(`/orders/${orderId}/print-bill`, { method: "POST" }),
   invoices: () => request<InvoiceListItem[]>("/invoices"),
+  onlineOrders: () => request<OnlineOrdersResponse>("/online-orders"),
+  onlineOrderReady: (id: number) => request<{ fulfillment: string }>(`/online-orders/${id}/ready`, { method: "POST" }),
+  onlineOrderPickedUp: (id: number) => request<{ fulfillment: string }>(`/online-orders/${id}/picked-up`, { method: "POST" }),
+  cancelOnlineOrder: (id: number, reason: string) =>
+    request<{ rectification: string }>(`/online-orders/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  pauseOnlineOrders: (paused: boolean) =>
+    request<{ paused: boolean }>("/online-orders/pause", { method: "POST", body: JSON.stringify({ paused }) }),
   printInvoice: (invoiceId: number) => request<PrintResult>(`/invoices/${invoiceId}/print`, { method: "POST" }),
   emailInvoice: (invoiceId: number, email: string) =>
     request(`/invoices/${invoiceId}/email`, { method: "POST", body: JSON.stringify({ email }) }),

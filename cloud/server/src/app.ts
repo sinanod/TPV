@@ -12,6 +12,12 @@ import { adminRouter } from "./routes/admin";
 import { syncRouter } from "./routes/sync";
 import { settingsRouter } from "./routes/settings";
 import { publicRouter } from "./routes/public";
+import { publicOrdersRouter } from "./routes/publicOrders";
+
+/** La carta de pedidos (/r/<slug>) se puede incrustar en la web del restaurante; el resto, no. */
+export function frameAncestorsFor(path: string) {
+  return path.startsWith("/r/") ? "*" : "'self'";
+}
 
 export function createApp() {
   const app = express();
@@ -21,7 +27,14 @@ export function createApp() {
   app.set("trust proxy", 1);
   app.use(
     helmet({
-      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+      contentSecurityPolicy: {
+        directives: {
+          upgradeInsecureRequests: null,
+          frameAncestors: [(req) => frameAncestorsFor((req as express.Request).path)],
+        },
+      },
+      // Lo sustituye frame-ancestors (X-Frame-Options no admite excepciones por ruta)
+      frameguard: false,
     }),
   );
   if (config.corsOrigins.length) app.use(cors({ origin: config.corsOrigins }));
@@ -40,6 +53,7 @@ export function createApp() {
   app.use("/api/portal", settingsRouter);
   app.use("/api/sync", syncRouter);
   app.use("/api/public", publicRouter);
+  app.use("/api/public", publicOrdersRouter);
   app.use("/api", (_req, res) => res.status(404).json({ error: "Ruta no encontrada" }));
 
   const portalDist = path.join(__dirname, "..", "..", "portal", "dist");

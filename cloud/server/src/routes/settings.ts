@@ -10,6 +10,12 @@ import { sanitizeLogo } from "../lib/ticketLogo";
 import { encrypt, inspectPfx } from "../lib/certificate";
 import { isValidNif, normalizeNif } from "../lib/nif";
 import { emitToPortal, requestFromDevices } from "../realtime";
+import { publicBaseUrl } from "../lib/urls";
+import { assertValidSlug, ensureTenantSlug } from "../lib/slug";
+import { weeklyHoursSchema } from "../lib/hours";
+import { getPaymentProvider } from "../payments/providers";
+import { orderingStatus, parseHours } from "../onlineOrders/service";
+import type { Request } from "express";
 
 export const settingsRouter = Router();
 settingsRouter.use(requirePortal);
@@ -37,8 +43,11 @@ async function updateSettings(tenantId: string, data: Prisma.TenantSettingsUnche
   await prisma.tenantSettings.update({ where: { tenantId }, data });
 }
 
-async function view(tenantId: string) {
+async function view(tenantId: string, req: Request) {
   const s = await getTenantSettings(tenantId);
+  const slug = await ensureTenantSlug(tenantId);
+  const ordering = await orderingStatus(tenantId, s);
+  const pageUrl = `${publicBaseUrl(req)}/r/${slug}`;
   const [pending, rejected] = await Promise.all([
     prisma.invoice.count({ where: { tenantId, aeatStatus: "PENDING" } }),
     prisma.invoice.count({ where: { tenantId, aeatStatus: "REJECTED" } }),
@@ -50,6 +59,23 @@ async function view(tenantId: string) {
       nif: s.nif,
       address: s.address,
       receiptPrinterId: s.receiptPrinterId,
+      phone: s.phone,
+    },
+    onlineOrders: {
+      enabled: s.onlineOrdersEnabled,
+      paused: s.onlineOrdersPaused,
+      prepMinutes: s.pickupPrepMinutes,
+      hours: parseHours(s.onlineOrderHours),
+      pickupNote: s.pickupNote,
+      slug,
+      pageUrl,
+      // Para pegar en la web del restaurante
+      embedCode: `<iframe src="${pageUrl}?embed=1" title="Pedir online" style="width:100%;min-height:720px;border:0" loading="lazy"></iframe>`,
+      paymentsAvailable: !!getPaymentProvider(),
+      demoPayments: getPaymentProvider()?.name === "demo",
+      // Si ahora mismo un cliente podría pedir, y si no, por qué
+      accepting: ordering.accepting,
+      reason: ordering.reason,
     },
     ticket: (() => {
       const design = ticketDesign(s);
@@ -82,7 +108,7 @@ async function view(tenantId: string) {
 settingsRouter.get(
   "/settings",
   h(async (req, res) => {
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -91,6 +117,11 @@ const businessSchema = z.object({
   legalName: z.string().trim().max(120),
   nif: z.string().trim().max(20),
   address: z.string().trim().max(200).default(""),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^(\+?[0-9 ]{9,20})?$/, "Teléfono no válido")
+    .optional(),
   receiptPrinterId: z.string().uuid().nullable().default(null),
 });
 
@@ -111,7 +142,7 @@ settingsRouter.put(
     }
     await updateSettings(req.tenantId!, { ...data, nif });
     await bumpConfig(req.tenantId!);
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -132,7 +163,7 @@ settingsRouter.put(
       throw new HttpError(409, "Ya se han enviado registros a la AEAT en producción: no se puede volver al entorno de pruebas");
     }
 
-    let update: Partial<Settings>;
+    let update: Prisma.TenantSettingsUncheckedUpdateInput;
     let message: string | null = null;
     if (data.enabled) {
       const missing = verifactuMissing(s);
@@ -155,7 +186,7 @@ settingsRouter.put(
     });
     await bumpConfig(req.tenantId!);
     emitToPortal(req.tenantId!, "verifactu:updated");
-    res.json({ ...(await view(req.tenantId!)), message });
+    res.json({ ...(await view(req.tenantId!, req)), message });
   }),
 );
 
@@ -178,7 +209,7 @@ settingsRouter.put(
       aeatLastError: null,
     });
     emitToPortal(req.tenantId!, "verifactu:updated");
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -193,7 +224,7 @@ settingsRouter.delete(
       certificateSubject: null,
       certificateNotAfter: null,
     });
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -236,7 +267,7 @@ settingsRouter.put(
       ticketLogoStyle: d.logoStyle,
     });
     await bumpConfig(req.tenantId!);
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -252,7 +283,7 @@ settingsRouter.put(
       ticketLogoHeight: logo.height,
     });
     await bumpConfig(req.tenantId!);
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -266,7 +297,7 @@ settingsRouter.delete(
       ticketLogoHeight: null,
     });
     await bumpConfig(req.tenantId!);
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );
 
@@ -285,6 +316,52 @@ settingsRouter.post(
   }),
 );
 
+// ---------- Pedidos online para recoger ----------
+
+const onlineOrdersSchema = z.object({
+  enabled: z.boolean(),
+  paused: z.boolean().default(false),
+  prepMinutes: z.number().int().min(5).max(180),
+  hours: weeklyHoursSchema,
+  pickupNote: z.string().trim().max(300).default(""),
+});
+
+settingsRouter.put(
+  "/settings/online-orders",
+  h(async (req, res) => {
+    const d = onlineOrdersSchema.parse(req.body);
+    if (d.enabled) {
+      if (!getPaymentProvider()) {
+        throw new HttpError(409, "Los pedidos online necesitan una pasarela de pago, y el servidor aún no tiene ninguna configurada");
+      }
+      if (!Object.values(d.hours).some((ranges) => ranges.length)) {
+        throw new HttpError(400, "Indica en qué horario se aceptan pedidos");
+      }
+    }
+    await updateSettings(req.tenantId!, {
+      onlineOrdersEnabled: d.enabled,
+      onlineOrdersPaused: d.paused,
+      pickupPrepMinutes: d.prepMinutes,
+      onlineOrderHours: d.hours,
+      pickupNote: d.pickupNote,
+    });
+    await bumpConfig(req.tenantId!);
+    res.json(await view(req.tenantId!, req));
+  }),
+);
+
+settingsRouter.put(
+  "/settings/online-orders/slug",
+  h(async (req, res) => {
+    const { slug } = z.object({ slug: z.string().trim().toLowerCase() }).parse(req.body);
+    assertValidSlug(slug);
+    const taken = await prisma.tenant.findFirst({ where: { slug, NOT: { id: req.tenantId! } } });
+    if (taken) throw new HttpError(409, "Esa dirección ya la usa otro restaurante");
+    await prisma.tenant.update({ where: { id: req.tenantId! }, data: { slug } });
+    res.json(await view(req.tenantId!, req));
+  }),
+);
+
 settingsRouter.put(
   "/settings/online-payments",
   h(async (req, res) => {
@@ -293,6 +370,6 @@ settingsRouter.put(
       throw new HttpError(409, "El pago desde el móvil no está disponible: falta configurar una pasarela de pago en el servidor");
     }
     await updateSettings(req.tenantId!, { onlinePaymentsEnabled: enabled });
-    res.json(await view(req.tenantId!));
+    res.json(await view(req.tenantId!, req));
   }),
 );

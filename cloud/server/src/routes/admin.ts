@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
@@ -6,6 +7,8 @@ import { requirePortal } from "../auth";
 import { h, HttpError } from "../lib/http";
 import { bumpConfig } from "../lib/configSync";
 import { publicBaseUrl } from "../lib/urls";
+import { ALLERGEN_CODES } from "../lib/allergens";
+import { orderItems, refundOrder } from "../onlineOrders/service";
 
 // Gestión de la configuración del restaurante: carta, salón y personal.
 // Cada cambio sube la versión de configuración y se propaga a los servidores
@@ -158,15 +161,30 @@ const productCreate = z.object({
   taxRate: taxRate.default(10),
   available: z.boolean().default(true),
   sortOrder: sortOrder.default(0),
+  // Carta online
+  onlineAvailable: z.boolean().default(false),
+  description: z.string().trim().max(300).default(""),
+  /** null = alérgenos sin declarar; [] = declarado que no tiene ninguno */
+  allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).nullable().default(null),
 });
 const productUpdate = productCreate.partial();
+
+const ALLERGENS_REQUIRED =
+  "Para venderlo online hay que indicar sus alérgenos (o marcar que no tiene ninguno): es obligatorio en la venta a distancia";
+
+/** Json: null de Prisma para «sin declarar» */
+const allergensValue = (a: string[] | null | undefined) =>
+  a === undefined ? undefined : a === null ? Prisma.DbNull : [...new Set(a)];
 
 adminRouter.post(
   "/products",
   h(async (req, res) => {
     const data = productCreate.parse(req.body);
     await assertOwned("category", data.categoryId, req.tenantId!);
-    const product = await prisma.product.create({ data: { ...data, tenantId: req.tenantId! } });
+    if (data.onlineAvailable && data.allergens === null) throw new HttpError(400, ALLERGENS_REQUIRED);
+    const product = await prisma.product.create({
+      data: { ...data, allergens: allergensValue(data.allergens), tenantId: req.tenantId! },
+    });
     await bumpConfig(req.tenantId!);
     res.status(201).json(product);
   }),
@@ -178,7 +196,12 @@ adminRouter.patch(
     const { id } = idParam.parse(req.params);
     const data = productUpdate.parse(req.body);
     if (data.categoryId) await assertOwned("category", data.categoryId, req.tenantId!);
-    notFoundIfZero((await prisma.product.updateMany({ where: { id, tenantId: req.tenantId! }, data })).count);
+    const current = await prisma.product.findFirst({ where: { id, tenantId: req.tenantId! } });
+    if (!current) throw new HttpError(404, "No encontrado");
+    const online = data.onlineAvailable ?? current.onlineAvailable;
+    const allergens = data.allergens !== undefined ? data.allergens : current.allergens;
+    if (online && allergens === null) throw new HttpError(400, ALLERGENS_REQUIRED);
+    await prisma.product.update({ where: { id }, data: { ...data, allergens: allergensValue(data.allergens) } });
     await bumpConfig(req.tenantId!);
     res.json(await prisma.product.findUnique({ where: { id } }));
   }),
@@ -188,9 +211,117 @@ adminRouter.delete(
   "/products/:id",
   h(async (req, res) => {
     const { id } = idParam.parse(req.params);
+    const product = await prisma.product.findFirst({ where: { id, tenantId: req.tenantId! }, select: { imageId: true } });
     notFoundIfZero((await prisma.product.deleteMany({ where: { id, tenantId: req.tenantId! } })).count);
+    if (product?.imageId) await prisma.productImage.deleteMany({ where: { id: product.imageId } });
     await bumpConfig(req.tenantId!);
     res.status(204).end();
+  }),
+);
+
+// Foto del producto para la carta online. El portal la reduce antes de
+// subirla (como mucho 1000 px); aquí solo se comprueba que sea una imagen.
+const IMAGE_SIGNATURES: [string, (b: Buffer) => boolean][] = [
+  ["image/jpeg", (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ["image/png", (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ["image/webp", (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP"],
+];
+
+adminRouter.put(
+  "/products/:id/image",
+  h(async (req, res) => {
+    const { id } = idParam.parse(req.params);
+    const { dataBase64 } = z.object({ dataBase64: z.string().min(1).max(1_100_000) }).parse(req.body);
+    const data = Buffer.from(dataBase64, "base64");
+    if (data.length > 800_000) throw new HttpError(400, "La foto ocupa demasiado (máximo 800 KB)");
+    const mime = IMAGE_SIGNATURES.find(([, test]) => test(data))?.[0];
+    if (!mime) throw new HttpError(400, "La foto tiene que ser JPG, PNG o WebP");
+    const product = await prisma.product.findFirst({ where: { id, tenantId: req.tenantId! } });
+    if (!product) throw new HttpError(404, "No encontrado");
+    const image = await prisma.$transaction(async (tx) => {
+      const created = await tx.productImage.create({ data: { tenantId: req.tenantId!, mime, data } });
+      await tx.product.update({ where: { id }, data: { imageId: created.id } });
+      if (product.imageId) await tx.productImage.delete({ where: { id: product.imageId } });
+      return created;
+    });
+    res.json({ imageId: image.id, imageUrl: `/api/public/images/${image.id}` });
+  }),
+);
+
+adminRouter.delete(
+  "/products/:id/image",
+  h(async (req, res) => {
+    const { id } = idParam.parse(req.params);
+    const product = await prisma.product.findFirst({ where: { id, tenantId: req.tenantId! } });
+    if (!product) throw new HttpError(404, "No encontrado");
+    if (product.imageId) await prisma.productImage.delete({ where: { id: product.imageId } });
+    res.status(204).end();
+  }),
+);
+
+// ---------- Pedidos online ----------
+
+const ordersQuery = z.object({
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+});
+
+adminRouter.get(
+  "/online-orders",
+  h(async (req, res) => {
+    const { from, to } = ordersQuery.parse(req.query);
+    const since = from ?? new Date(Date.now() - 24 * 3600_000);
+    const orders = await prisma.onlineOrder.findMany({
+      where: {
+        tenantId: req.tenantId!,
+        createdAt: { gte: since, ...(to ? { lt: to } : {}) },
+        // Los que nunca se pagaron no interesan al restaurante
+        status: { notIn: ["PENDING_PAYMENT", "EXPIRED"] },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+    });
+    const base = publicBaseUrl(req);
+    res.json(
+      orders.map((o) => ({
+        id: o.id,
+        number: o.number,
+        status: o.status,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        customerEmail: o.customerEmail,
+        notes: o.notes,
+        pickupAt: o.pickupAt,
+        items: orderItems(o.items),
+        totalCents: o.totalCents,
+        createdAt: o.createdAt,
+        paidAt: o.paidAt,
+        acceptedAt: o.acceptedAt,
+        readyAt: o.readyAt,
+        pickedUpAt: o.pickedUpAt,
+        cancelledAt: o.cancelledAt,
+        cancelReason: o.cancelReason,
+        refundStatus: o.refundStatus,
+        refundError: o.refundError,
+        trackingUrl: `${base}/pedido/${o.token}`,
+      })),
+    );
+  }),
+);
+
+// Reintentar una devolución que la pasarela rechazó
+adminRouter.post(
+  "/online-orders/:id/refund",
+  h(async (req, res) => {
+    const { id } = idParam.parse(req.params);
+    const order = await prisma.onlineOrder.findFirst({ where: { id, tenantId: req.tenantId! } });
+    if (!order) throw new HttpError(404, "No encontrado");
+    if (!["CANCELLED", "FAILED"].includes(order.status) || order.refundStatus === "DONE") {
+      throw new HttpError(409, "Este pedido no tiene una devolución pendiente");
+    }
+    await refundOrder(order.id);
+    const updated = await prisma.onlineOrder.findUniqueOrThrow({ where: { id } });
+    res.json({ refundStatus: updated.refundStatus, refundError: updated.refundError });
   }),
 );
 
