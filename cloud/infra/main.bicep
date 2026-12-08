@@ -75,6 +75,9 @@ param publicBaseUrl string = ''
 ])
 param paymentProvider string = ''
 
+@description('Correo al que los restaurantes piden cambios de plan (se muestra en «Mi plan»). Vacío = «pídeselo a tu proveedor».')
+param operatorContactEmail string = ''
+
 @description('Etiqueta de la imagen tpv-cloud en el registro.')
 param imageTag string = 'latest'
 
@@ -202,6 +205,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'SMTP_PASS', value: smtpPass }
         { name: 'MAIL_FROM', value: mailFrom }
         { name: 'PAYMENT_PROVIDER', value: paymentProvider }
+        { name: 'OPERATOR_CONTACT_EMAIL', value: operatorContactEmail }
       ]
     }
   }
