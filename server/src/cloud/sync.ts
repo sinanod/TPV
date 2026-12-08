@@ -6,6 +6,7 @@ import { emitEvent } from "../realtime";
 import { CloudError, cloudDownload, cloudRequest, normalizeCloudUrl } from "./client";
 import { applyConfig, ConfigSnapshot } from "./config";
 import {
+  enqueueDeviceHandhelds,
   enqueueDevicePrinters,
   enqueueInvoice,
   enqueueInvoiceEmail,
@@ -18,6 +19,7 @@ import {
 import { publishPayment } from "../payments";
 import { registerPayment } from "../billing";
 import { getSettings, saveSettings } from "../settings";
+import { licensedHandhelds } from "../handhelds";
 import { printKitchenTickets, printSampleReceipt } from "../printing/service";
 
 const FLUSH_INTERVAL_MS = 10_000;
@@ -118,6 +120,8 @@ async function pullConfig() {
       if (snapshot.version !== link.configVersion) {
         await applyConfig(snapshot);
         emitEvent("config:updated", { version: snapshot.version });
+        // Con otro plan o con otros TPV usando comanderos cambia cuáles tienen licencia aquí
+        await handheldsChanged();
       }
       // Fuera del «si ha cambiado»: si una descarga falló, se reintenta en la siguiente consulta
       await syncTicketLogo(link);
@@ -368,6 +372,7 @@ async function onConnected() {
   await applyOnlinePayments();
   await applyOnlineOrders();
   await enqueueSnapshot();
+  await handheldsChanged();
   await flush();
 }
 
@@ -477,6 +482,27 @@ export async function devicePrintersChanged(names: string[]) {
   }
 }
 
+// Lo último que se informó a la nube: solo se reenvía si cambia (cada informe
+// hace que la nube avise a todos los TPV del restaurante).
+let lastHandheldsReport: string | null = null;
+
+/** Informa a la nube de los comanderos con licencia en este TPV, si han cambiado. */
+export async function handheldsChanged() {
+  try {
+    if (!(await getLink())) return;
+    const licensed = await licensedHandhelds();
+    const signature = JSON.stringify(licensed.map((h) => [h.id, h.name, h.platform]));
+    if (signature === lastHandheldsReport) return;
+    lastHandheldsReport = signature;
+    await enqueueDeviceHandhelds(
+      licensed.map((h) => ({ id: String(h.id), name: h.name, platform: h.platform, lastSeenAt: h.lastSeenAt.toISOString() })),
+    );
+    kick();
+  } catch (e) {
+    console.error("[nube] no se pudieron enviar los comanderos", e);
+  }
+}
+
 // ---------- Vinculación ----------
 
 export async function cloudStatus() {
@@ -579,7 +605,9 @@ export async function unlinkFromCloud(password: string) {
   await prisma.cloudLink.delete({ where: { id: 1 } });
   // Sin nube no hay quien remita los registros a la AEAT
   const settings = await getSettings();
-  await saveSettings(prisma, { ...settings, verifactu: { ...settings.verifactu, enabled: false } });
+  // …ni plan que consultar: los comanderos pasan al modo de prueba
+  await saveSettings(prisma, { ...settings, verifactu: { ...settings.verifactu, enabled: false }, modules: null });
+  lastHandheldsReport = null;
 }
 
 export async function syncNow() {

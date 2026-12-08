@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -25,6 +28,13 @@ class MainActivity : ComponentActivity() {
             TpvTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val navController = rememberNavController()
+                    val sessionEnded by container.sessionEnded.collectAsState()
+                    // Desactivado en el TPV o sin licencia: de vuelta a la entrada, con el motivo
+                    LaunchedEffect(sessionEnded) {
+                        if (sessionEnded != null && navController.currentDestination?.route != "login") {
+                            navController.navigate("login") { popUpTo(0) }
+                        }
+                    }
                     val startDestination =
                         if (container.prefs.token != null) "tables" else "login"
 

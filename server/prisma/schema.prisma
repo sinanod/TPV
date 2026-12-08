@@ -278,3 +278,18 @@ model TicketLogo {
   hash String
   png  Bytes
 }
+
+// Móviles y tablets que entran al TPV como comandero (app Android/iOS o
+// navegador de otro equipo). Cuentan para el servicio «Comandero» contratado:
+// tienen licencia los N primeros activos por orden de alta.
+model Handheld {
+  id         Int       @id @default(autoincrement())
+  // Identificador que genera la app al instalarse (o "ip:<dirección>" si no lo manda)
+  deviceKey  String    @unique
+  name       String
+  platform   String
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  // Desactivado por el encargado: no puede entrar y deja su licencia libre
+  revokedAt  DateTime?
+}

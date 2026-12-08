@@ -763,3 +763,9 @@ button {
   background: #14181f;
   color: #fff;
 }
+.handhelds-panel {
+  max-width: 560px;
+}
+.handheld-off {
+  opacity: 0.6;
+}

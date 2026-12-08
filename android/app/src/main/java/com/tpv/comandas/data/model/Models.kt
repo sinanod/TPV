@@ -124,4 +124,4 @@ data class DashboardSummary(
     val tables: TableCounts,
 )
 
-data class ApiErrorBody(val error: String?)
+data class ApiErrorBody(val error: String?, val code: String? = null)

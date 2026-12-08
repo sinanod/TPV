@@ -7,9 +7,10 @@ import { Notices } from "./components/Notices";
 import { PrintAlerts } from "./components/PrintAlerts";
 import { TicketsPanel } from "./components/TicketsPanel";
 import { OnlineOrdersPanel } from "./components/OnlineOrdersPanel";
+import { HandheldsPanel } from "./components/HandheldsPanel";
 import { newOrderChime } from "./lib/sound";
 import { euros, notify } from "./lib/notify";
-import { api, getStoredUser, getToken, setStoredUser, setToken } from "./lib/api";
+import { api, getStoredUser, getToken, SESSION_ENDED_EVENT, setStoredUser, setToken } from "./lib/api";
 import { getSocket, disconnectSocket } from "./lib/socket";
 import type { Category, DashboardSummary, OnlineOrdersResponse, Table, User, Zone } from "./types";
 
@@ -22,6 +23,7 @@ export default function App() {
   const [showTickets, setShowTickets] = useState(false);
   const [online, setOnline] = useState<OnlineOrdersResponse | null>(null);
   const [showOnline, setShowOnline] = useState(false);
+  const [showHandhelds, setShowHandhelds] = useState(false);
   const loadOnline = () => api.onlineOrders().then(setOnline).catch(() => {});
 
   const zonesRef = useRef<Zone[]>([]);
@@ -97,6 +99,16 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
+  // Este dispositivo se ha desactivado o se ha quedado sin licencia
+  useEffect(() => {
+    const onEnded = (e: Event) => {
+      handleLogout();
+      notify("error", (e as CustomEvent<string>).detail, { duration: 15000 });
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+  }, []);
+
   function handleLogout() {
     setToken(null);
     setStoredUser(null);
@@ -135,6 +147,11 @@ export default function App() {
           <button className="link" onClick={() => setShowTickets(true)}>
             Tickets
           </button>
+          {user.role === "ADMIN" && (
+            <button className="link" onClick={() => setShowHandhelds(true)}>
+              Comanderos
+            </button>
+          )}
           <button className="link" onClick={handleLogout}>
             Salir
           </button>
@@ -152,6 +169,7 @@ export default function App() {
         )}
       </div>
       {showTickets && <TicketsPanel onClose={() => setShowTickets(false)} />}
+      {showHandhelds && <HandheldsPanel onClose={() => setShowHandhelds(false)} />}
       {showOnline && online && (
         <OnlineOrdersPanel data={online} onChanged={loadOnline} onClose={() => setShowOnline(false)} />
       )}

@@ -11,6 +11,7 @@ import { ordersRouter } from "./routes/orders";
 import { dashboardRouter } from "./routes/dashboard";
 import { invoicesRouter } from "./routes/invoices";
 import { onlineOrdersRouter } from "./routes/onlineOrders";
+import { handheldsRouter } from "./routes/handhelds";
 
 export function createApp() {
   const app = express();
@@ -28,6 +29,7 @@ export function createApp() {
   app.use("/api", dashboardRouter);
   app.use("/api", invoicesRouter);
   app.use("/api", onlineOrdersRouter);
+  app.use("/api", handheldsRouter);
 
   // Si existe el build de la interfaz del TPV (web/dist), el propio servidor la
   // sirve: la app de escritorio solo necesita abrir su propia URL.

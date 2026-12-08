@@ -27,6 +27,15 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_USER, null)?.let { gson.fromJson(it, User::class.java) }
         set(value) = sp.edit().putString(KEY_USER, value?.let { gson.toJson(it) }).apply()
 
+    /**
+     * Identifica este móvil ante el TPV para la licencia de comandero. Se crea
+     * al instalar la app y no cambia (no usa ningún identificador del sistema).
+     */
+    val deviceId: String
+        get() = sp.getString(KEY_DEVICE_ID, null) ?: java.util.UUID.randomUUID().toString().also {
+            sp.edit().putString(KEY_DEVICE_ID, it).apply()
+        }
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_USER).apply()
     }
@@ -35,5 +44,6 @@ class Prefs(context: Context) {
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_TOKEN = "token"
         private const val KEY_USER = "user"
+        private const val KEY_DEVICE_ID = "device_id"
     }
 }

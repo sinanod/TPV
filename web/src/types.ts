@@ -166,3 +166,25 @@ export interface OnlineOrdersResponse {
   state: { enabled: boolean; paused: boolean; linked: boolean };
   orders: OnlineOrder[];
 }
+
+export interface Handheld {
+  id: number;
+  name: string;
+  platform: "android" | "ios" | "web";
+  createdAt: string;
+  lastSeenAt: string;
+  active: boolean;
+  licensed: boolean;
+}
+
+export type HandheldAllowance =
+  | { mode: "trial"; limit: number }
+  | { mode: "contracted"; limit: number; contracted: number }
+  | { mode: "not-contracted"; limit: 0 }
+  | { mode: "unlimited"; limit: null };
+
+export interface HandheldsResponse {
+  allowance: HandheldAllowance;
+  inUse: number;
+  handhelds: Handheld[];
+}

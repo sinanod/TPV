@@ -19,7 +19,14 @@ data class LoginUiState(
 )
 
 class LoginViewModel(private val container: AppContainer) : ViewModel() {
-    private val _state = MutableStateFlow(LoginUiState(serverUrl = container.prefs.serverUrl))
+    private val _state = MutableStateFlow(
+        LoginUiState(serverUrl = container.prefs.serverUrl, error = container.sessionEnded.value),
+    )
+
+    init {
+        // El motivo se muestra una vez
+        container.sessionEnded.value = null
+    }
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
     fun onServerUrlChange(value: String) {

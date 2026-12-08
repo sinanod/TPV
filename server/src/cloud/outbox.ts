@@ -177,6 +177,12 @@ export async function enqueueDevicePrinters(names: string[]) {
   await enqueue("device:printers", "device.printers", { systemPrinters: names });
 }
 
+export async function enqueueDeviceHandhelds(
+  handhelds: { id: string; name: string; platform: string; lastSeenAt: string | null }[],
+) {
+  await enqueue("device:handhelds", "device.handhelds", { handhelds });
+}
+
 /** Estado actual completo: se reenvía en cada reconexión para que la nube converja. */
 export async function enqueueSnapshot() {
   const tables = await prisma.table.findMany({ where: { active: true, cloudId: { not: null } } });

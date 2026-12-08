@@ -53,6 +53,18 @@ export interface SifProducer {
   version: string;
 }
 
+/** Servicios contratados en la nube que afectan a este TPV */
+export interface LocalModules {
+  comandero: {
+    enabled: boolean;
+    quantity: number;
+    /** Los contratados menos los que usan los otros TPV del restaurante */
+    availableForThisDevice: number;
+  };
+  pedidosOnline: boolean;
+  pagoMesa: boolean;
+}
+
 export interface Settings {
   /** Serie de facturas de este TPV ("L" en modo autónomo, "T1", "T2"... vinculado) */
   invoiceSeries: string;
@@ -70,6 +82,8 @@ export interface Settings {
     endDate: string | null;
   };
   sif: SifProducer | null;
+  /** null: sin vincular, o nube anterior a los servicios contratados */
+  modules: LocalModules | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -81,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onlineOrders: { enabled: false, paused: false },
   verifactu: { enabled: false, environment: "TEST", endDate: null },
   sif: null,
+  modules: null,
 };
 
 export async function getSettings(db: Db = prisma): Promise<Settings> {

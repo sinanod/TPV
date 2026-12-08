@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
-import { BusinessInfo, DEFAULT_TICKET, getSettings, saveSettings, SifProducer, TicketDesign } from "../settings";
+import { BusinessInfo, DEFAULT_TICKET, getSettings, LocalModules, saveSettings, SifProducer, TicketDesign } from "../settings";
 import type { AeatEnvironment } from "../fiscal/verifactu";
 
 export interface ConfigSnapshot {
@@ -25,6 +25,8 @@ export interface ConfigSnapshot {
     /** No viene si la nube es anterior al diseño del ticket */
     ticket?: TicketDesign;
     onlineOrders?: { enabled: boolean; paused: boolean };
+    /** No viene si la nube es anterior a los servicios contratados */
+    modules?: LocalModules;
     verifactu: { enabled: boolean; environment: AeatEnvironment; endDate: string | null };
     sif: SifProducer | null;
   };
@@ -135,6 +137,7 @@ export async function applyConfig(snapshot: ConfigSnapshot) {
         onlineOrders: st.onlineOrders ?? { enabled: false, paused: false },
         verifactu: st.verifactu,
         sif: st.sif,
+        modules: st.modules ?? null,
       });
 
       await tx.cloudLink.update({

@@ -4,6 +4,7 @@ import type {
   CloudStatus,
   DashboardSummary,
   FailedPrintJob,
+  HandheldsResponse,
   InvoiceListItem,
   OnlineOrdersResponse,
   InvoiceRef,
@@ -36,6 +37,24 @@ export function setStoredUser(user: User | null) {
   else localStorage.removeItem(USER_KEY);
 }
 
+// Identifica este navegador ante el TPV: desde otro equipo cuenta como
+// comandero y necesita licencia (el PC del propio TPV no cuenta).
+const DEVICE_KEY = "tpv_device_id";
+
+function deviceId(): string {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    // crypto.randomUUID solo existe en contextos seguros (https/localhost)
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+/** El servidor ha cerrado la sesión de este dispositivo (desactivado o sin licencia). */
+export const SESSION_ENDED_EVENT = "tpv:session-ended";
+
 class ApiError extends Error {}
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -44,12 +63,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      "X-TPV-Client": "web",
+      "X-TPV-Device": deviceId(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 403 && body.code === "HANDHELD_NOT_ALLOWED" && token) {
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: body.error }));
+    }
     throw new ApiError(body.error || `Error ${res.status}`);
   }
   return body as T;
@@ -117,5 +141,9 @@ export const api = {
     request<CloudStatus>("/setup/cloud/link", { method: "POST", body: JSON.stringify(data) }),
   cloudUnlink: (password: string) =>
     request<CloudStatus>("/setup/cloud/unlink", { method: "POST", body: JSON.stringify({ password }) }),
+  handhelds: () => request<HandheldsResponse>("/handhelds"),
+  revokeHandheld: (id: number) => request<HandheldsResponse>(`/handhelds/${id}/revoke`, { method: "POST" }),
+  reactivateHandheld: (id: number) => request<HandheldsResponse>(`/handhelds/${id}/reactivate`, { method: "POST" }),
+  deleteHandheld: (id: number) => request<HandheldsResponse>(`/handhelds/${id}`, { method: "DELETE" }),
   cloudSyncNow: () => request<CloudStatus>("/setup/cloud/sync", { method: "POST" }),
 };

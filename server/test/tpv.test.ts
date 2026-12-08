@@ -14,7 +14,8 @@ import { prisma } from "../src/db";
 import { DEFAULT_SETTINGS, saveSettings, Settings } from "../src/settings";
 import { altaHash, formatCents } from "../src/fiscal/verifactu";
 import { registerPayment } from "../src/billing";
-import { applyOnlineOrders } from "../src/cloud/sync";
+import { applyOnlineOrders, handheldsChanged } from "../src/cloud/sync";
+import { getSettings } from "../src/settings";
 
 const SPECS = path.join(__dirname, "..", "..", "specs", "aeat");
 const hasXmllint = spawnSync("xmllint", ["--version"]).status === 0;
@@ -640,5 +641,124 @@ describe("pedidos online para recoger", () => {
       tableLabel: "Recogida nº 7",
       total: -15.2,
     });
+  });
+});
+
+describe("licencia de comanderos", () => {
+  let adminToken: string;
+
+  const NAMES: Record<string, string> = {
+    "aaaa-1111-android": "Móvil de Ana",
+    "bbbb-2222-android": "Móvil de Luis",
+    "cccc-3333-ios": "iPhone de Eva",
+  };
+  const app = (deviceId: string, name = NAMES[deviceId]) => ({
+    "X-TPV-Client": "comandero-android",
+    "X-TPV-Device": deviceId,
+    "X-TPV-Device-Name": encodeURIComponent(name),
+  });
+
+  async function as(headers: Record<string, string>, method: string, url: string, body?: unknown, auth?: string) {
+    const res = await fetch(`${base}/api${url}`, {
+      method,
+      headers: { "Content-Type": "application/json", ...headers, ...(auth ? { Authorization: `Bearer ${auth}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  }
+
+  beforeAll(async () => {
+    await prisma.user.create({ data: { name: "Encargada", pin: "0000", role: "ADMIN" } });
+    adminToken = (await api("POST", "/auth/login", { pin: "0000" }, "")).body.token;
+    await prisma.handheld.deleteMany();
+  });
+
+  afterAll(async () => {
+    await prisma.cloudLink.deleteMany();
+    await prisma.outboxEvent.deleteMany();
+    await prisma.handheld.deleteMany();
+    await saveSettings(prisma, verifactuSettings(ids.ticketPrinter));
+  });
+
+  it("la pantalla del propio TPV no cuenta como comandero", async () => {
+    expect((await api("POST", "/auth/login", { pin: "1111" }, "")).status).toBe(200);
+    expect(await prisma.handheld.count()).toBe(0);
+  });
+
+  it("sin vincular admite un comandero de prueba; el segundo no entra", async () => {
+    const a = await as(app("aaaa-1111-android", "Móvil de Ana"), "POST", "/auth/login", { pin: "1111" });
+    expect(a.status).toBe(200);
+    expect((await as(app("aaaa-1111-android"), "GET", "/tables", undefined, a.body.token)).status).toBe(200);
+
+    const b = await as(app("bbbb-2222-android", "Móvil de Luis"), "POST", "/auth/login", { pin: "1111" });
+    expect(b.status).toBe(403);
+    expect(b.body).toMatchObject({ code: "HANDHELD_NOT_ALLOWED" });
+    expect(b.body.error).toMatch(/de prueba/);
+    // Queda registrado (sin licencia) para que el encargado lo vea
+    expect((await prisma.handheld.findMany()).map((x) => x.name)).toEqual(["Móvil de Ana", "Móvil de Luis"]);
+  });
+
+  it("el encargado desactiva uno y la licencia pasa al siguiente", async () => {
+    expect((await api("GET", "/handhelds")).status).toBe(403); // Ana es camarera
+    const list = await api("GET", "/handhelds", undefined, adminToken);
+    expect(list.body.allowance).toEqual({ mode: "trial", limit: 1 });
+    expect(list.body.handhelds.map((x: { name: string; licensed: boolean }) => [x.name, x.licensed])).toEqual([
+      ["Móvil de Ana", true],
+      ["Móvil de Luis", false],
+    ]);
+
+    const anaToken = (await as(app("aaaa-1111-android"), "POST", "/auth/login", { pin: "1111" })).body.token;
+    const ana = list.body.handhelds[0].id;
+    const after = await api("POST", `/handhelds/${ana}/revoke`, undefined, adminToken);
+    expect(after.body.handhelds.find((x: { id: number }) => x.id === ana)).toMatchObject({ active: false, licensed: false });
+    // La sesión abierta deja de valer en la siguiente petición
+    const blocked = await as(app("aaaa-1111-android"), "GET", "/tables", undefined, anaToken);
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error).toMatch(/desactivado/);
+    expect((await as(app("bbbb-2222-android"), "POST", "/auth/login", { pin: "1111" })).status).toBe(200);
+
+    // Reactivado vuelve a la cola, detrás del que ya la tiene
+    const back = await api("POST", `/handhelds/${ana}/reactivate`, undefined, adminToken);
+    expect(back.body.handhelds.find((x: { id: number }) => x.id === ana)).toMatchObject({ active: true, licensed: false });
+  });
+
+  it("vinculado: aplica los contratados que le quedan a este TPV e informa a la nube", async () => {
+    await prisma.cloudLink.create({
+      data: {
+        cloudUrl: "http://127.0.0.1:9",
+        deviceToken: "token",
+        deviceId: "dev-1",
+        deviceName: "PC barra",
+        tenantId: "t-1",
+        tenantName: "Bar Pepe",
+        username: "barpepe",
+      },
+    });
+    await prisma.outboxEvent.deleteMany();
+    const modules = (available: number, enabled = true) => ({
+      comandero: { enabled, quantity: 5, availableForThisDevice: available },
+      pedidosOnline: false,
+      pagoMesa: false,
+    });
+    await saveSettings(prisma, { ...(await getSettings()), modules: modules(2) });
+
+    expect((await as(app("aaaa-1111-android"), "POST", "/auth/login", { pin: "1111" })).status).toBe(200);
+    const c = await as(app("cccc-3333-ios", "iPhone de Eva"), "POST", "/auth/login", { pin: "1111" });
+    expect(c.status).toBe(403);
+    expect(c.body.error).toMatch(/contratados \(2\)/);
+
+    await handheldsChanged();
+    const events = await prisma.outboxEvent.findMany({ where: { type: "device.handhelds" } });
+    expect(events).toHaveLength(1);
+    expect(JSON.parse(events[0].data).handhelds.map((x: { name: string; platform: string }) => [x.name, x.platform])).toEqual([
+      ["Móvil de Luis", "android"],
+      ["Móvil de Ana", "android"],
+    ]);
+
+    // El operador quita el servicio: fuera todos
+    await saveSettings(prisma, { ...(await getSettings()), modules: modules(5, false) });
+    const denied = await as(app("aaaa-1111-android"), "POST", "/auth/login", { pin: "1111" });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error).toMatch(/no está contratado/);
   });
 });
