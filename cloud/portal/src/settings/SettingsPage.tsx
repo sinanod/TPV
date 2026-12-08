@@ -8,6 +8,7 @@ import { BusinessPanel } from "./BusinessPanel";
 import { VerifactuPanel } from "./VerifactuPanel";
 import { TicketPanel } from "./TicketPanel";
 import { OnlineOrdersPanel } from "./OnlineOrdersPanel";
+import { useHasModule, usePlan } from "../lib/plan";
 
 export function SettingsPage() {
   // devices:updated: si los pedidos online se pueden hacer depende de que haya un TPV conectado
@@ -16,6 +17,15 @@ export function SettingsPage() {
   const submissions = useResource(api.submissions, ["verifactu:updated"]);
   const s = settings.data;
   const reloadSettings = settings.reload;
+  const { plan } = usePlan();
+  const onlineOrders = useHasModule("pedidos_online");
+  const payAtTable = useHasModule("pago_mesa");
+  const missing = plan?.catalog.filter((m) => !plan.modules[m.code].active && m.code !== "comandero") ?? [];
+
+  // Al contratar o quitar un servicio cambian los ajustes que se pueden tocar
+  useEffect(() => {
+    if (plan) reloadSettings();
+  }, [plan, reloadSettings]);
 
   // El estado «abierto/cerrado» de los pedidos online cambia con la hora
   useEffect(() => {
@@ -42,8 +52,8 @@ export function SettingsPage() {
             onSaved={saved}
           />
           <VerifactuPanel verifactu={s.verifactu} submissions={submissions.data} onSaved={saved} />
-          <OnlinePaymentsPanel settings={s} onSaved={saved} />
-          <OnlineOrdersPanel settings={s} onSaved={saved} />
+          {payAtTable && <OnlinePaymentsPanel settings={s} onSaved={saved} />}
+          {onlineOrders && <OnlineOrdersPanel settings={s} onSaved={saved} />}
           <section className="panel">
             <h2>Tickets por email</h2>
             {s.email.configured ? (
@@ -59,6 +69,12 @@ export function SettingsPage() {
               </p>
             )}
           </section>
+          {missing.length > 0 && (
+            <p className="muted small">
+              No contratado: {missing.map((m) => m.name).join(", ")}. Lo puedes solicitar desde{" "}
+              <a href="#plan">Mi plan</a>.
+            </p>
+          )}
         </>
       )}
     </>

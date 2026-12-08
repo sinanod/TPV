@@ -36,6 +36,7 @@ export function Devices({ devices, onChange }: { devices: Device[]; onChange: ()
             <strong>{d.name}</strong>
             <span className="muted small">
               Serie de tickets <code>{d.invoiceSeries}</code> · {d.online ? "En línea" : "Desconectado"}
+              {d.handhelds > 0 && ` · ${d.handhelds} ${d.handhelds === 1 ? "comandero" : "comanderos"}`}
               {!d.online && d.lastSeenAt && ` · última conexión ${formatDateTime(d.lastSeenAt)}`}
             </span>
           </div>

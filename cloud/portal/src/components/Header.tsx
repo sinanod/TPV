@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Tenant } from "../types";
 
-export type Section = "live" | "sales" | "catalog" | "printers" | "floor" | "staff" | "settings";
+export type Section = "live" | "sales" | "catalog" | "printers" | "floor" | "staff" | "settings" | "plan";
 
 export const SECTIONS: { id: Section; label: string }[] = [
   { id: "live", label: "En directo" },
@@ -11,6 +11,7 @@ export const SECTIONS: { id: Section; label: string }[] = [
   { id: "floor", label: "Salón" },
   { id: "staff", label: "Personal" },
   { id: "settings", label: "Ajustes" },
+  { id: "plan", label: "Mi plan" },
 ];
 
 type Props = { tenant: Tenant; section: Section; onNavigate: (s: Section) => void; onLogout: () => void };

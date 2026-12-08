@@ -1770,3 +1770,70 @@ a.btn.disabled {
 .tracking-link {
   position: relative;
 }
+
+/* Mi plan */
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 1rem;
+}
+.plan-grid .panel {
+  margin-bottom: 0;
+}
+.plan-card {
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.plan-card.active {
+  border-color: color-mix(in srgb, var(--online) 45%, var(--border));
+}
+.plan-card:not(.active) {
+  opacity: 0.85;
+}
+.plan-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.plan-card-head h2 {
+  font-size: 1.05rem;
+}
+.plan-status {
+  font-size: 0.75rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+.plan-status.on {
+  background: color-mix(in srgb, var(--online) 18%, transparent);
+  border-color: color-mix(in srgb, var(--online) 50%, transparent);
+  color: var(--online);
+}
+.plan-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.plan-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+.plan-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.warn-text {
+  color: var(--warn);
+}
+.plan-request {
+  margin-top: auto;
+}

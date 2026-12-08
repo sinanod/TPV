@@ -11,6 +11,7 @@ import { TicketList } from "./TicketList";
 import { InvoiceList } from "./InvoiceList";
 import { needsRefund, OnlinePayments } from "./OnlinePayments";
 import { OnlineOrders, refundFailed } from "./OnlineOrders";
+import { useHasModule } from "../lib/plan";
 
 type Tab = "tickets" | "invoices" | "payments" | "orders";
 
@@ -41,12 +42,17 @@ export function SalesPage() {
   );
   const data = sales.data;
   const multiDay = range.from !== range.to;
+  // Sin el servicio contratado la pestaña solo aparece si hay historial
+  const showPayments = useHasModule("pago_mesa") || !!payments.data?.length;
+  const showOrders = useHasModule("pedidos_online") || !!orders.data?.length;
+  const visibleTab: Tab =
+    (tab === "payments" && !showPayments) || (tab === "orders" && !showOrders) ? "tickets" : tab;
 
   return (
     <>
       <PageHeader title="Ventas">
         <button
-          className={`btn${tab === "tickets" ? "" : " hidden"}`}
+          className={`btn${visibleTab === "tickets" ? "" : " hidden"}`}
           disabled={!data?.tickets.length}
           onClick={() => data && downloadCsv(`ventas_${range.from}_${range.to}.csv`, ticketsToCsv(data.tickets))}
         >
@@ -62,12 +68,14 @@ export function SalesPage() {
             ["payments", "Pagos móvil"],
             ["orders", "Pedidos online"],
           ] as [Tab, string][]
-        ).map(([id, label]) => (
+        )
+          .filter(([id]) => (id !== "payments" || showPayments) && (id !== "orders" || showOrders))
+          .map(([id, label]) => (
           <button
             key={id}
             role="tab"
-            aria-selected={tab === id}
-            className={tab === id ? "active" : undefined}
+            aria-selected={visibleTab === id}
+            className={visibleTab === id ? "active" : undefined}
             onClick={() => setTab(id)}
           >
             {label}
@@ -79,7 +87,7 @@ export function SalesPage() {
         ))}
       </div>
 
-      {tab !== "payments" && (
+      {visibleTab !== "payments" && (
         <RangePicker
           range={range}
           preset={preset}
@@ -94,8 +102,8 @@ export function SalesPage() {
         />
       )}
 
-      {tab === "invoices" && <InvoiceList range={range} />}
-      {tab === "orders" && (
+      {visibleTab === "invoices" && <InvoiceList range={range} />}
+      {visibleTab === "orders" && (
         <>
           <LoadState error={orders.error} loading={!orders.data} />
           {orders.data && !orders.error && (
@@ -103,15 +111,15 @@ export function SalesPage() {
           )}
         </>
       )}
-      {tab === "payments" && (
+      {visibleTab === "payments" && (
         <>
           <LoadState error={payments.error} loading={!payments.data} />
           {payments.data && <OnlinePayments payments={payments.data} />}
         </>
       )}
 
-      {tab === "tickets" && <LoadState error={sales.error} loading={!data} />}
-      {tab === "tickets" && data && !sales.error && (
+      {visibleTab === "tickets" && <LoadState error={sales.error} loading={!data} />}
+      {visibleTab === "tickets" && data && !sales.error && (
         <>
           {data.truncated && (
             <p className="notice">

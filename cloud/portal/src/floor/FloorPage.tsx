@@ -7,6 +7,7 @@ import { LoadState, PageHeader } from "../components/common";
 import { ZoneForm } from "./ZoneForm";
 import { TableForm } from "./TableForm";
 import { QrSheet } from "./QrSheet";
+import { useHasModule } from "../lib/plan";
 
 type Editing =
   | { kind: "zone"; zone: FloorZone | null }
@@ -17,6 +18,8 @@ export function FloorPage() {
   const floor = useResource(api.floor, ["config:updated"]);
   const [editing, setEditing] = useState<Editing>(null);
   const [showQr, setShowQr] = useState(false);
+  // Los QR de las mesas son para el pago en mesa
+  const payAtTable = useHasModule("pago_mesa");
   const zones = floor.data;
 
   async function removeZone(z: FloorZone) {
@@ -38,9 +41,11 @@ export function FloorPage() {
   return (
     <>
       <PageHeader title="Salón">
-        <button className="btn" onClick={() => setShowQr(true)}>
-          Códigos QR de las mesas
-        </button>
+        {payAtTable && (
+          <button className="btn" onClick={() => setShowQr(true)}>
+            Códigos QR de las mesas
+          </button>
+        )}
         <button className="btn primary" onClick={() => setEditing({ kind: "zone", zone: null })}>
           Nueva zona
         </button>

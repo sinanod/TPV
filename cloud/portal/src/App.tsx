@@ -12,6 +12,8 @@ import { FloorPage } from "./floor/FloorPage";
 import { StaffPage } from "./staff/StaffPage";
 import { PrintersPage } from "./printers/PrintersPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { PlanPage } from "./plan/PlanPage";
+import { PlanProvider } from "./lib/plan";
 import "./styles.css";
 
 function sectionFromHash(): Section {
@@ -27,6 +29,7 @@ const PAGES: Record<Section, () => JSX.Element> = {
   floor: FloorPage,
   staff: StaffPage,
   settings: SettingsPage,
+  plan: PlanPage,
 };
 
 export default function App() {
@@ -70,12 +73,12 @@ export default function App() {
 
   const Page = PAGES[section];
   return (
-    <>
+    <PlanProvider>
       <Header tenant={tenant} section={section} onNavigate={setSection} onLogout={logout} />
       <main className="app-main">
         <Page />
       </main>
       <Toaster />
-    </>
+    </PlanProvider>
   );
 }

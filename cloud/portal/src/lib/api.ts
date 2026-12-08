@@ -11,6 +11,7 @@ import type {
   OnlinePayment,
   Order,
   Overview,
+  Plan,
   Printer,
   PrintersResponse,
   Product,
@@ -194,6 +195,7 @@ export const api = {
   rotateTableQr: (id: string) => request<void>(`/portal/tables/${id}/qr/rotate`, "POST"),
 
   settings: () => request<Settings>("/portal/settings"),
+  plan: () => request<Plan>("/portal/plan"),
   saveBusiness: (data: Business) => request<Settings>("/portal/settings/business", "PUT", data),
   saveVerifactu: (data: { enabled: boolean; environment: AeatEnvironment; certificateKind: CertificateKind }) =>
     request<Settings>("/portal/settings/verifactu", "PUT", data),

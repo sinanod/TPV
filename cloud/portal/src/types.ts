@@ -17,6 +17,17 @@ export type Device = {
   online: boolean;
   lastSeenAt: string | null;
   createdAt: string;
+  /** Comanderos con licencia que usa este TPV */
+  handhelds: number;
+};
+
+export type ModuleCode = "tpv" | "comandero" | "pedidos_online" | "pago_mesa";
+export type ModuleState = { active: boolean; quantity: number; since: string | null };
+export type Plan = {
+  modules: Record<ModuleCode, ModuleState>;
+  usage: { tpv: number; comandero: number };
+  catalog: { code: ModuleCode; name: string; description: string; base: boolean; unit: string | null }[];
+  contactEmail: string | null;
 };
 
 export type Overview = {

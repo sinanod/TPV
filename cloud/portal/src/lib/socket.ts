@@ -1,7 +1,13 @@
 import { io, Socket } from "socket.io-client";
 import { getToken, notifyUnauthorized } from "./api";
 
-export type RealtimeEvent = "live:updated" | "config:updated" | "devices:updated" | "verifactu:updated" | "orders:updated";
+export type RealtimeEvent =
+  | "live:updated"
+  | "config:updated"
+  | "devices:updated"
+  | "verifactu:updated"
+  | "orders:updated"
+  | "plan:updated";
 
 let socket: Socket | null = null;
 
