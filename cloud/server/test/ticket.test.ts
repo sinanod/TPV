@@ -5,6 +5,7 @@ import { createApp } from "../src/app";
 import { prisma } from "../src/db";
 import { hashPassword } from "../src/auth";
 import { renderReceiptEmail } from "../src/email/receipt";
+import { ALL_MODULES } from "./fixtures";
 
 const app = createApp();
 let portal: string;
@@ -41,6 +42,7 @@ beforeAll(async () => {
       name: "Bar Logo",
       username: "barlogo",
       passwordHash: await hashPassword("contraseña-segura"),
+      modules: ALL_MODULES,
       staff: { create: { name: "Encargado", pin: "0000", role: "ADMIN" } },
     },
   });

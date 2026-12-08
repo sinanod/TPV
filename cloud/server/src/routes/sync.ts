@@ -5,6 +5,7 @@ import { authenticateTenant, generateDeviceToken, hashDeviceToken, requireDevice
 import { h, HttpError } from "../lib/http";
 import { buildConfigSnapshot, bumpConfig, getTenantSettings } from "../lib/configSync";
 import { applyDeviceStatus, claimOrder, pendingForDevice } from "../onlineOrders/service";
+import { getTenantModules } from "../lib/modules";
 import { queueReceiptEmail } from "../email/sender";
 import { emitToPortal } from "../realtime";
 import { loginLimiter } from "./auth";
@@ -25,6 +26,15 @@ syncRouter.post(
     const { username, password, deviceName } = registerSchema.parse(req.body);
     const tenant = await authenticateTenant(username, password);
     if (!tenant) throw new HttpError(401, "Usuario o contraseña incorrectos");
+    const modules = await getTenantModules(tenant.id);
+    if (!modules.tpv.active) throw new HttpError(403, "Este restaurante no tiene contratado el TPV");
+    const linked = await prisma.device.count({ where: { tenantId: tenant.id, revokedAt: null } });
+    if (linked >= modules.tpv.quantity) {
+      throw new HttpError(
+        409,
+        `Ya hay ${linked} TPV vinculado${linked === 1 ? "" : "s"} y tienes contratado${modules.tpv.quantity === 1 ? "" : "s"} ${modules.tpv.quantity}. Desvincula uno desde el portal o amplía tu plan.`,
+      );
+    }
 
     // El token solo se devuelve esta vez; en la base de datos se guarda su hash.
     const deviceToken = generateDeviceToken();
@@ -207,7 +217,27 @@ const onlineOrderStatusEvent = z.object({
   }),
 });
 
+// Comanderos dados de alta en este TPV (para la licencia y el panel del operador)
+const deviceHandheldsEvent = z.object({
+  id: z.string().min(1),
+  type: z.literal("device.handhelds"),
+  at: z.coerce.date(),
+  data: z.object({
+    handhelds: z
+      .array(
+        z.object({
+          id: z.string().max(100),
+          name: z.string().max(100),
+          platform: z.string().max(20),
+          lastSeenAt: z.string().nullable(),
+        }),
+      )
+      .max(500),
+  }),
+});
+
 const syncEvent = z.discriminatedUnion("type", [
+  deviceHandheldsEvent,
   onlineOrderRegisteredEvent,
   onlineOrderStatusEvent,
   tableStatusEvent,
@@ -247,6 +277,12 @@ async function applyEvent(tenantId: string, deviceId: string, event: SyncEvent) 
       where: { id: d.onlinePaymentId, tenantId },
       data: { appliedAt: new Date(), applyResult: d.result, refundCents: d.refundCents, localPaymentUuid: d.localPaymentUuid },
     });
+    return;
+  }
+  if (event.type === "device.handhelds") {
+    await prisma.device.update({ where: { id: deviceId }, data: { handhelds: event.data.handhelds } });
+    // Los demás TPV del restaurante recalculan cuántos comanderos les quedan
+    await bumpConfig(tenantId);
     return;
   }
   if (event.type === "device.printers") {

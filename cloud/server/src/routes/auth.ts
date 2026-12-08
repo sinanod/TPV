@@ -14,6 +14,8 @@ export const loginLimiter = rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { error: "Demasiados intentos. Vuelve a probar en unos minutos." },
+  // Los tests hacen decenas de logins desde la misma IP
+  skip: () => process.env.NODE_ENV === "test",
 });
 
 const loginSchema = z.object({

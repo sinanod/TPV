@@ -14,6 +14,7 @@ import { hashPassword } from "../src/auth";
 import { runAeatSender, sendPendingForTenant } from "../src/aeat/sender";
 import { runEmailSender } from "../src/email/sender";
 import { buildRegistroAlta, qrUrl, taxBreakdown, TaxBreakdownItem } from "../../../server/src/fiscal/verifactu";
+import { ALL_MODULES } from "./fixtures";
 
 const app = createApp();
 const CERTS = path.join(__dirname, ".certs");
@@ -146,6 +147,7 @@ beforeAll(async () => {
       name: "Bar Pepe",
       username: "barpepe-f",
       passwordHash: await hashPassword("contraseña-segura"),
+      modules: ALL_MODULES,
       staff: { create: { name: "Encargado", pin: "0000", role: "ADMIN" } },
     },
   });
@@ -460,7 +462,7 @@ describe("pago del cliente desde el móvil", () => {
 
     // Otro restaurante no puede ver ni recoger ese pago
     const other = await prisma.tenant.create({
-      data: { name: "Otro", username: "otro-f", passwordHash: await hashPassword("contraseña-segura") },
+      data: { name: "Otro", username: "otro-f", passwordHash: await hashPassword("contraseña-segura"), modules: ALL_MODULES },
     });
     const otherDevice = await registerDevice("otro-f");
     expect((await request(app).get("/api/sync/online-payments").set("Authorization", `Bearer ${otherDevice.deviceToken}`)).body).toEqual([]);

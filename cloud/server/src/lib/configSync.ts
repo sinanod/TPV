@@ -1,6 +1,7 @@
 import { prisma } from "../db";
 import { config } from "../config";
 import { emitToDevices, emitToPortal } from "../realtime";
+import { getTenantModules } from "./modules";
 
 export async function getTenantSettings(tenantId: string) {
   return prisma.tenantSettings.upsert({ where: { tenantId }, create: { tenantId }, update: {} });
@@ -44,6 +45,12 @@ export async function buildConfigSnapshot(tenantId: string, deviceId: string) {
   ]);
 
   const hasFiscalData = !!(settings.nif && settings.legalName);
+  const modules = await getTenantModules(tenantId);
+  const otherDevices = await prisma.device.findMany({
+    where: { tenantId, revokedAt: null, NOT: { id: deviceId } },
+    select: { handhelds: true },
+  });
+  const handheldsElsewhere = otherDevices.reduce((n, d) => n + (Array.isArray(d.handhelds) ? d.handhelds.length : 0), 0);
   return {
     version: tenant.configVersion,
     printers: printers.map((p) => ({ id: p.id, name: p.name, type: p.type, address: p.address, port: p.port, width: p.width })),
@@ -74,7 +81,21 @@ export async function buildConfigSnapshot(tenantId: string, deviceId: string) {
         : null,
       ticket: ticketDesign(settings),
       // Para el panel de pedidos del TPV (el botón de pausa)
-      onlineOrders: { enabled: settings.onlineOrdersEnabled, paused: settings.onlineOrdersPaused },
+      onlineOrders: {
+        enabled: settings.onlineOrdersEnabled && modules.pedidos_online.active,
+        paused: settings.onlineOrdersPaused,
+      },
+      // Servicios contratados. Los comanderos se reparten entre los TPV del
+      // restaurante: a cada uno le quedan los que no usan los demás.
+      modules: {
+        comandero: {
+          enabled: modules.comandero.active,
+          quantity: modules.comandero.quantity,
+          availableForThisDevice: Math.max(0, modules.comandero.quantity - handheldsElsewhere),
+        },
+        pedidosOnline: modules.pedidos_online.active,
+        pagoMesa: modules.pago_mesa.active,
+      },
       verifactu: {
         enabled: settings.verifactuEnabled,
         environment: settings.verifactuEnvironment,

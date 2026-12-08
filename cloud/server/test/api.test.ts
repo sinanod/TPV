@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/db";
 import { hashPassword } from "../src/auth";
+import { ALL_MODULES } from "./fixtures";
 
 const app = createApp();
 
@@ -13,6 +14,7 @@ async function createTenant(username: string) {
       name: `Restaurante ${username}`,
       username,
       passwordHash: await hashPassword("contraseña-segura"),
+      modules: ALL_MODULES,
       staff: { create: { name: "Encargado", pin: "0000", role: "ADMIN" } },
     },
   });

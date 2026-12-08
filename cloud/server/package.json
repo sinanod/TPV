@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "start:prod": "prisma migrate deploy && node dist/index.js",
     "tenant": "tsx src/cli/tenant.ts",
+    "operator": "tsx src/cli/operator.ts",
     "test": "vitest run"
   },
   "dependencies": {

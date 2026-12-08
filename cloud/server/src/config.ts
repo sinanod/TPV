@@ -66,6 +66,8 @@ export const config = {
   smtp: smtp(),
   /** Pasarela para el pago desde el móvil: "demo" (solo pruebas, no cobra) o vacío (desactivado) */
   paymentProvider: env("PAYMENT_PROVIDER") ?? null,
+  /** Dónde piden los restaurantes ampliar su plan (se muestra en «Mi plan») */
+  operatorContactEmail: env("OPERATOR_CONTACT_EMAIL") ?? null,
   /** Solo tests: sustituye los endpoints de la AEAT y añade la CA de un servidor de pruebas */
   aeatEndpointOverride: env("AEAT_ENDPOINT_OVERRIDE") ?? null,
   aeatExtraCaFile: env("AEAT_EXTRA_CA_FILE") ?? null,

@@ -11,6 +11,7 @@ declare global {
     interface Request {
       tenantId?: string;
       deviceId?: string;
+      operatorId?: string;
     }
   }
 }
@@ -57,6 +58,37 @@ export async function verifyPortalToken(token: string): Promise<string | null> {
   }
 }
 
+// --- Operador de la plataforma (da de alta restaurantes y gestiona sus servicios) ---
+
+interface OperatorTokenPayload {
+  operatorId: string;
+  kind: "operator";
+}
+
+export async function authenticateOperator(username: string, password: string) {
+  const operator = await prisma.operator.findUnique({ where: { username: username.trim().toLowerCase() } });
+  const valid = await verifyPassword(password, operator?.passwordHash ?? DUMMY_HASH);
+  if (!operator || !valid || !operator.active) return null;
+  return operator;
+}
+
+export function signOperatorToken(operatorId: string) {
+  const payload: OperatorTokenPayload = { operatorId, kind: "operator" };
+  // Más corto que el del restaurante: es una cuenta con acceso a todos
+  return jwt.sign(payload, config.jwtSecret, { expiresIn: "8h" });
+}
+
+export async function verifyOperatorToken(token: string): Promise<string | null> {
+  try {
+    const payload = jwt.verify(token, config.jwtSecret) as OperatorTokenPayload;
+    if (payload.kind !== "operator") return null;
+    const operator = await prisma.operator.findUnique({ where: { id: payload.operatorId } });
+    return operator?.active ? operator.id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function generateDeviceToken() {
   return crypto.randomBytes(32).toString("hex");
 }
@@ -90,6 +122,14 @@ export async function requirePortal(req: Request, res: Response, next: NextFunct
   const tenantId = token ? await verifyPortalToken(token) : null;
   if (!tenantId) return res.status(401).json({ error: "Sesión no válida o caducada" });
   req.tenantId = tenantId;
+  next();
+}
+
+export async function requireOperator(req: Request, res: Response, next: NextFunction) {
+  const token = bearerToken(req);
+  const operatorId = token ? await verifyOperatorToken(token) : null;
+  if (!operatorId) return res.status(401).json({ error: "Sesión no válida o caducada" });
+  req.operatorId = operatorId;
   next();
 }
 

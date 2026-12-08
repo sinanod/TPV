@@ -6,6 +6,7 @@ import { h, HttpError } from "../lib/http";
 import { publicBaseUrl } from "../lib/urls";
 import { getPaymentProvider } from "../payments/providers";
 import { onOrderPaid } from "../onlineOrders/service";
+import { hasModule } from "../lib/modules";
 import { emitToDevices, emitToPortal } from "../realtime";
 
 // Páginas del cliente en la mesa (sin login): el token del QR identifica la
@@ -95,7 +96,10 @@ publicRouter.get(
     res.json({
       restaurant: s?.tradeName || table.tenant.name,
       table: `${table.zone.name} · Mesa ${table.number}`,
-      onlinePayments: { enabled: !!(s?.onlinePaymentsEnabled && provider), demo: provider?.name === "demo" },
+      onlinePayments: {
+        enabled: !!(s?.onlinePaymentsEnabled && provider && (await hasModule(table.tenantId, "pago_mesa"))),
+        demo: provider?.name === "demo",
+      },
       logoUrl: s?.ticketLogoHash ? `/api/public/tables/${table.qrToken}/logo?v=${s.ticketLogoHash}` : null,
       bill: bill?.view ?? null,
     });
@@ -135,7 +139,7 @@ publicRouter.post(
     const { email } = body;
     const table = await tableByToken(req.params.token);
     const provider = getPaymentProvider();
-    if (!table.tenant.settings?.onlinePaymentsEnabled || !provider) {
+    if (!table.tenant.settings?.onlinePaymentsEnabled || !provider || !(await hasModule(table.tenantId, "pago_mesa"))) {
       throw new HttpError(409, "Este restaurante no acepta pagos desde el móvil");
     }
     const bill = await openBill(table.id);

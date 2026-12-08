@@ -40,6 +40,8 @@ model Tenant {
   onlinePayments OnlinePayment[]
   onlineOrders   OnlineOrder[]
   productImages  ProductImage[]
+  modules        TenantModule[]
+  audit          OperatorAudit[]
   emails         EmailMessage[]
   submissions    AeatSubmission[]
 }
@@ -119,6 +121,8 @@ model Device {
   seriesNumber   Int
   // Impresoras instaladas en ese PC (para configurar las USB desde el portal)
   systemPrinters String[]  @default([])
+  // Comanderos (móviles de camareros) dados de alta en ese TPV: [{ id, name, platform, lastSeenAt }]
+  handhelds      Json?
   lastSeenAt     DateTime?
   revokedAt      DateTime?
   createdAt      DateTime  @default(now())
@@ -460,4 +464,49 @@ model EmailMessage {
   @@unique([invoiceId, to])
   @@unique([onlineOrderId, kind])
   @@index([status, createdAt])
+}
+
+// ---- Servicios contratados y operador de la plataforma ----
+
+// Servicio contratado por un restaurante. Catálogo en src/lib/modules.ts:
+// tpv (base: nº de terminales), comandero (nº de dispositivos),
+// pedidos_online, pago_mesa. Sin fila = no contratado.
+model TenantModule {
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  module    String
+  // Unidades contratadas (terminales TPV, dispositivos de comandero); 1 en el resto
+  quantity  Int      @default(1)
+  since     DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([tenantId, module])
+}
+
+// Quien da de alta restaurantes y gestiona sus servicios (panel /operador).
+// Se crean con el CLI: npm run operator -- create
+model Operator {
+  id           String          @id @default(uuid())
+  username     String          @unique
+  name         String
+  passwordHash String
+  active       Boolean         @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime        @default(now())
+  audit        OperatorAudit[]
+}
+
+// Historial de cambios del operador (altas, servicios, suspensiones): para
+// saber qué tenía contratado cada restaurante y desde cuándo.
+model OperatorAudit {
+  id         String    @id @default(uuid())
+  operatorId String?
+  operator   Operator? @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+  tenantId   String?
+  tenant     Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  action     String
+  detail     Json?
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId, createdAt])
 }

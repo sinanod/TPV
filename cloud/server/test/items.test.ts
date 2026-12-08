@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/db";
 import { hashPassword } from "../src/auth";
+import { ALL_MODULES } from "./fixtures";
 
 const app = createApp();
 let portal: string;
@@ -62,6 +63,7 @@ beforeAll(async () => {
       name: "Bar Items",
       username: "baritems",
       passwordHash: await hashPassword("contraseña-segura"),
+      modules: ALL_MODULES,
       settings: { create: { onlinePaymentsEnabled: true } },
     },
   });

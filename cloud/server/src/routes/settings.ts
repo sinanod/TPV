@@ -11,6 +11,7 @@ import { encrypt, inspectPfx } from "../lib/certificate";
 import { isValidNif, normalizeNif } from "../lib/nif";
 import { emitToPortal, requestFromDevices } from "../realtime";
 import { publicBaseUrl } from "../lib/urls";
+import { getTenantModules, requireModule } from "../lib/modules";
 import { assertValidSlug, ensureTenantSlug } from "../lib/slug";
 import { weeklyHoursSchema } from "../lib/hours";
 import { getPaymentProvider } from "../payments/providers";
@@ -61,6 +62,8 @@ async function view(tenantId: string, req: Request) {
       receiptPrinterId: s.receiptPrinterId,
       phone: s.phone,
     },
+    // Servicios contratados: el portal oculta lo que no lo está
+    modules: await getTenantModules(tenantId),
     onlineOrders: {
       enabled: s.onlineOrdersEnabled,
       paused: s.onlineOrdersPaused,
@@ -330,6 +333,7 @@ settingsRouter.put(
   "/settings/online-orders",
   h(async (req, res) => {
     const d = onlineOrdersSchema.parse(req.body);
+    await requireModule(req.tenantId!, "pedidos_online");
     if (d.enabled) {
       if (!getPaymentProvider()) {
         throw new HttpError(409, "Los pedidos online necesitan una pasarela de pago, y el servidor aún no tiene ninguna configurada");
@@ -366,6 +370,7 @@ settingsRouter.put(
   "/settings/online-payments",
   h(async (req, res) => {
     const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);
+    if (enabled) await requireModule(req.tenantId!, "pago_mesa");
     if (enabled && !config.paymentProvider) {
       throw new HttpError(409, "El pago desde el móvil no está disponible: falta configurar una pasarela de pago en el servidor");
     }

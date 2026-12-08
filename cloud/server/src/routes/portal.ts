@@ -4,6 +4,9 @@ import { prisma } from "../db";
 import { requirePortal } from "../auth";
 import { h, HttpError } from "../lib/http";
 import { disconnectDevice, emitToPortal, isDeviceOnline } from "../realtime";
+import { bumpConfig } from "../lib/configSync";
+import { getTenantModules, MODULE_CODES, MODULES, moduleUsage } from "../lib/modules";
+import { config } from "../config";
 
 // Lectura del estado del restaurante. El portal no hace operaciones de TPV:
 // no hay rutas para abrir mesas, añadir productos ni cobrar.
@@ -46,6 +49,7 @@ portalRouter.get(
         name: d.name,
         invoiceSeries: `T${d.seriesNumber}`,
         online: isDeviceOnline(d.id),
+        handhelds: Array.isArray(d.handhelds) ? d.handhelds.length : 0,
         lastSeenAt: d.lastSeenAt,
         createdAt: d.createdAt,
       })),
@@ -249,6 +253,21 @@ portalRouter.get(
   }),
 );
 
+// Servicios contratados. Solo lectura: los cambia el operador.
+portalRouter.get(
+  "/plan",
+  h(async (req, res) => {
+    const tenantId = req.tenantId!;
+    const [modules, usage] = await Promise.all([getTenantModules(tenantId), moduleUsage(tenantId)]);
+    res.json({
+      modules,
+      usage,
+      catalog: MODULE_CODES.map((code) => ({ code, ...MODULES[code] })),
+      contactEmail: config.operatorContactEmail,
+    });
+  }),
+);
+
 portalRouter.delete(
   "/devices/:id",
   h(async (req, res) => {
@@ -259,6 +278,8 @@ portalRouter.delete(
     if (result.count === 0) throw new HttpError(404, "Dispositivo no encontrado");
     disconnectDevice(req.params.id);
     emitToPortal(req.tenantId!, "devices:updated");
+    // Sus comanderos dejan de contar: los demás TPV recalculan
+    await bumpConfig(req.tenantId!);
     res.status(204).end();
   }),
 );

@@ -9,6 +9,7 @@ import { hashPassword } from "../src/auth";
 import { initRealtime } from "../src/realtime";
 import { madridTime, orderingWindow } from "../src/lib/hours";
 import { runOnlineOrderTimeouts } from "../src/onlineOrders/service";
+import { ALL_MODULES } from "./fixtures";
 
 const app = createApp();
 let server: Server;
@@ -55,6 +56,7 @@ beforeAll(async () => {
       username: "baronline",
       slug: "bar-online",
       passwordHash: await hashPassword("contraseña-segura"),
+      modules: ALL_MODULES,
       settings: { create: { tradeName: "Bar Online", address: "C/ Mayor 1", phone: "910 000 000" } },
     },
   });
@@ -277,8 +279,9 @@ describe("carta online y pedidos para recoger", () => {
     // Ya no se puede reclamar
     expect((await request(app).post(`/api/sync/online-orders/${p.id}/claim`).set(asDevice())).status).toBe(409);
 
-    // createdAt lo pone la base de datos con su reloj (no el simulado del test)
-    await runOnlineOrderTimeouts(new Date(Date.now() + 3 * 24 * 3600_000));
+    // createdAt lo pone la base de datos con su reloj real, no el simulado del
+    // test: una fecha muy lejana sirve sea cual sea el día en que se ejecute
+    await runOnlineOrderTimeouts(new Date("2100-01-01T00:00:00Z"));
     expect((await prisma.onlineOrder.findUniqueOrThrow({ where: { token: unpaid.body.orderToken } })).status).toBe("EXPIRED");
 
     const list = await request(app).get("/api/portal/online-orders").set(auth());

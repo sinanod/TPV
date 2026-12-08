@@ -5,6 +5,7 @@ import { declaredAllergens } from "../lib/allergens";
 import { orderingWindow, SLOT_MINUTES, WeeklyHours, weeklyHoursSchema } from "../lib/hours";
 import { getPaymentProvider, getPaymentProviderByName } from "../payments/providers";
 import { emitToDevices, emitToPortal, isTenantOnline } from "../realtime";
+import { hasModule } from "../lib/modules";
 
 // Pedidos online para recoger. Ciclo de vida:
 //   PENDING_PAYMENT → (pago) PAID → (un TPV lo reclama) ACCEPTED → READY → PICKED_UP
@@ -51,8 +52,9 @@ type Settings = NonNullable<Awaited<ReturnType<typeof prisma.tenantSettings.find
 export async function orderingStatus(tenantId: string, s: Settings | null, now = new Date()) {
   const window = orderingWindow(parseHours(s?.onlineOrderHours ?? null), s?.pickupPrepMinutes ?? 20, now);
   let reason: string | null = null;
-  if (!s?.onlineOrdersEnabled) reason = "Este restaurante no acepta pedidos online";
-  else if (!getPaymentProvider()) reason = "Los pedidos online no están disponibles en este momento";
+  if (!s?.onlineOrdersEnabled || !(await hasModule(tenantId, "pedidos_online"))) {
+    reason = "Este restaurante no acepta pedidos online";
+  } else if (!getPaymentProvider()) reason = "Los pedidos online no están disponibles en este momento";
   else if (s.onlineOrdersPaused) reason = "Ahora mismo no aceptamos pedidos online. Vuelve a intentarlo en un rato.";
   else if (!window.open)
     reason = window.nextOpening ? `Cerrado ahora. Hoy abrimos pedidos a las ${window.nextOpening}.` : "Cerrado ahora.";

@@ -13,6 +13,7 @@ import { syncRouter } from "./routes/sync";
 import { settingsRouter } from "./routes/settings";
 import { publicRouter } from "./routes/public";
 import { publicOrdersRouter } from "./routes/publicOrders";
+import { operatorRouter } from "./routes/operator";
 
 /** La carta de pedidos (/r/<slug>) se puede incrustar en la web del restaurante; el resto, no. */
 export function frameAncestorsFor(path: string) {
@@ -52,6 +53,7 @@ export function createApp() {
   app.use("/api/portal", adminRouter);
   app.use("/api/portal", settingsRouter);
   app.use("/api/sync", syncRouter);
+  app.use("/api/operator", operatorRouter);
   app.use("/api/public", publicRouter);
   app.use("/api/public", publicOrdersRouter);
   app.use("/api", (_req, res) => res.status(404).json({ error: "Ruta no encontrada" }));
