@@ -6,6 +6,10 @@ Portal web con el que cada restaurante administra su TPV desde cualquier sitio. 
 - **Ventas**: tickets cobrados por rango de fechas, desglose por día y forma de pago, exportación a CSV.
 - **Carta**, **Salón** y **Personal**: configuración que se sincroniza con el servidor local del restaurante.
 
+- **Ajustes → Pedidos online**: activar los pedidos para recoger, horario, tiempo de preparación, dirección de la página, código para incrustarla en la web del restaurante y QR. En **Ventas → Pedidos online** se siguen los pedidos y se reintentan devoluciones fallidas.
+
+Además sirve las páginas públicas de los clientes (sin login, en `src/public/`, con estilo claro para móvil): `/m/:token` (cuenta de la mesa), `/pago-demo/:id` (pasarela de pruebas), `/r/:slug` (carta de pedidos online; con `?embed=1` para un iframe, que avisa de su altura con `postMessage({ type: "tpv-pedidos:height", height })`) y `/pedido/:token` (seguimiento del pedido).
+
 React 18 + TypeScript + Vite, CSS propio y `socket.io-client`. Habla con `cloud/server` por rutas relativas (`/api` y `/socket.io`).
 
 ## Desarrollo

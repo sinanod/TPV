@@ -62,7 +62,8 @@ export function CatalogPage() {
       </PageHeader>
       <p className="muted small intro">
         Cada familia agrupa productos y decide en qué impresora salen al enviar la comanda. Los cambios se envían
-        automáticamente a los TPV del restaurante.
+        automáticamente a los TPV del restaurante. Para la carta de pedidos online, edita cada producto: marca «Vender
+        online», declara sus alérgenos y, si quieres, añade una descripción y una foto.
       </p>
 
       <LoadState error={catalog.error} loading={!categories} />
@@ -126,7 +127,10 @@ export function CatalogPage() {
                 <tbody>
                   {c.products.map((p) => (
                     <tr key={p.id} className={p.available ? undefined : "dimmed"}>
-                      <td className="wrap">{p.name}</td>
+                      <td className="wrap">
+                        {p.name}
+                        <ProductBadges product={p} />
+                      </td>
                       <td className="num">{money(p.price)}</td>
                       <td className="num">{p.taxRate} %</td>
                       <td>
@@ -179,5 +183,29 @@ export function CatalogPage() {
         />
       )}
     </>
+  );
+}
+
+function ProductBadges({ product: p }: { product: Product }) {
+  const missingAllergens = p.allergens === null;
+  if (!p.onlineAvailable && !p.imageId && !missingAllergens) return null;
+  return (
+    <span className="product-badges">
+      {p.onlineAvailable && (
+        <span className="badge ok" title="Se vende en la carta de pedidos online">
+          Online
+        </span>
+      )}
+      {p.imageId && (
+        <span className="badge info" title="Tiene foto para la carta online">
+          Foto
+        </span>
+      )}
+      {missingAllergens && (
+        <span className="badge warn" title="No se puede vender online hasta declarar sus alérgenos">
+          Alérgenos sin declarar
+        </span>
+      )}
+    </span>
   );
 }

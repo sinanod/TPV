@@ -6,7 +6,13 @@ const dateTime = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyl
 const shortDate = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
 const longDay = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
+/** Las horas de recogida de los pedidos online son siempre hora de España peninsular (como las ve el cliente). */
+const madridTime = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });
+const madridDate = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit" });
+
 export const money = (n: number) => eur.format(n);
+export const formatMadridTime = (iso: string) => madridTime.format(new Date(iso));
+export const formatMadridDate = (iso: string) => madridDate.format(new Date(iso));
 export const moneyCents = (cents: number) => eur.format(cents / 100);
 export const formatTime = (iso: string) => time.format(new Date(iso));
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));

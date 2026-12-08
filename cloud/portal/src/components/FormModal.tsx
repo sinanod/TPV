@@ -5,9 +5,11 @@ type Props = {
   onSubmit: () => Promise<unknown>;
   onClose: () => void;
   children: ReactNode;
+  /** Formularios largos: más ancho en pantallas grandes */
+  wide?: boolean;
 };
 
-export function FormModal({ title, onSubmit, onClose, children }: Props) {
+export function FormModal({ title, onSubmit, onClose, children, wide }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,7 +34,7 @@ export function FormModal({ title, onSubmit, onClose, children }: Props) {
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit}>
+      <form className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onSubmit={submit}>
         <h2>{title}</h2>
         {children}
         {error && (

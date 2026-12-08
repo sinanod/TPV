@@ -6,6 +6,8 @@ import type {
   AeatEnvironment,
   FloorZone,
   Invoice,
+  OnlineOrder,
+  OnlineOrdersConfig,
   OnlinePayment,
   Order,
   Overview,
@@ -79,6 +81,13 @@ const FIELD_NAMES: Record<string, string> = {
   pfxBase64: "Certificado",
   password: "Contraseña",
   email: "Email",
+  phone: "Teléfono",
+  description: "Descripción",
+  allergens: "Alérgenos",
+  prepMinutes: "Tiempo de preparación",
+  hours: "Horario",
+  pickupNote: "Instrucciones de recogida",
+  slug: "Dirección de la página",
 };
 
 type ErrorBody = { error?: string; details?: Record<string, string[] | undefined> };
@@ -127,13 +136,16 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 
 type CategoryInput = Pick<Category, "name" | "printerId" | "sortOrder">;
 type PrinterInput = Omit<Printer, "id">;
-type ProductInput = Omit<Product, "id">;
+type ProductInput = Omit<Product, "id" | "imageId">;
 type ZoneInput = { name: string; sortOrder: number };
 type TableInput = { zoneId: string; number: number; capacity: number };
 type StaffInput = Omit<Staff, "id">;
 
 const rangeQuery = (from: Date, to: Date) =>
   `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+
+/** Dirección pública de la foto de un producto. */
+export const productImageUrl = (imageId: string) => `/api/public/images/${encodeURIComponent(imageId)}`;
 
 export const api = {
   login: (username: string, password: string) =>
@@ -164,6 +176,13 @@ export const api = {
   createProduct: (data: ProductInput) => request<Product>("/portal/products", "POST", data),
   updateProduct: (id: string, data: Partial<ProductInput>) => request<Product>(`/portal/products/${id}`, "PATCH", data),
   deleteProduct: (id: string) => request<void>(`/portal/products/${id}`, "DELETE"),
+  uploadProductImage: (id: string, dataBase64: string) =>
+    request<{ imageId: string; imageUrl: string }>(`/portal/products/${id}/image`, "PUT", { dataBase64 }),
+  deleteProductImage: (id: string) => request<void>(`/portal/products/${id}/image`, "DELETE"),
+
+  onlineOrders: (from: Date, to: Date) => request<OnlineOrder[]>(`/portal/online-orders?${rangeQuery(from, to)}`),
+  retryOrderRefund: (id: string) =>
+    request<Pick<OnlineOrder, "refundStatus" | "refundError">>(`/portal/online-orders/${id}/refund`, "POST"),
 
   createZone: (data: ZoneInput) => request("/portal/zones", "POST", data),
   updateZone: (id: string, data: Partial<ZoneInput>) => request(`/portal/zones/${id}`, "PATCH", data),
@@ -186,6 +205,8 @@ export const api = {
   deleteTicketLogo: () => request<Settings>("/portal/settings/ticket/logo", "DELETE"),
   testPrintTicket: () => request<{ results: TestPrintResult[] }>("/portal/settings/ticket/test-print", "POST"),
   saveOnlinePayments: (enabled: boolean) => request<Settings>("/portal/settings/online-payments", "PUT", { enabled }),
+  saveOnlineOrders: (data: OnlineOrdersConfig) => request<Settings>("/portal/settings/online-orders", "PUT", data),
+  saveOrderSlug: (slug: string) => request<Settings>("/portal/settings/online-orders/slug", "PUT", { slug }),
 
   staff: () => request<Staff[]>("/portal/staff"),
   createStaff: (data: StaffInput) => request<Staff>("/portal/staff", "POST", data),

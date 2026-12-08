@@ -1,4 +1,7 @@
 import type { LogoStyle } from "../types";
+import { loadImage, readFileAsDataUrl } from "./image";
+
+export { loadImage };
 
 // Mismo proceso que hace el TPV antes de mandar el logo a la impresora
 // térmica (server/src/printing/raster.ts), para que la vista previa enseñe lo
@@ -12,15 +15,6 @@ export const printableDots = (paperMm: number) => (paperMm >= 80 ? 576 : 384);
 /** Caracteres por línea con la fuente normal. */
 export const columnsFor = (paperMm: number) => (paperMm >= 80 ? 48 : 32);
 
-export function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("No se ha podido leer la imagen"));
-    img.src = src;
-  });
-}
-
 /**
  * Prepara la imagen que elige el restaurante para subirla: la reduce para que
  * quepa en 576×320 (el máximo útil en el papel), pone la transparencia sobre
@@ -30,13 +24,7 @@ export async function prepareLogo(file: File): Promise<{ base64: string; width: 
   if (!file.type.startsWith("image/")) throw new Error("Elige una imagen (PNG, JPG, WebP o SVG)");
   if (file.size > 10 * 1024 * 1024) throw new Error("La imagen ocupa demasiado (máximo 10 MB)");
   // Como data: y no blob:, que la política de seguridad del portal no permite en imágenes
-  const url = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("No se ha podido leer el archivo"));
-    reader.readAsDataURL(file);
-  });
-  const img = await loadImage(url);
+  const img = await loadImage(await readFileAsDataUrl(file));
   const w0 = img.naturalWidth || 300;
   const h0 = img.naturalHeight || 150;
   const scale = Math.min(1, LOGO_MAX_WIDTH / w0, LOGO_MAX_HEIGHT / h0);

@@ -78,6 +78,22 @@ export type Sales = {
   tickets: Order[];
 };
 
+export type AllergenCode =
+  | "gluten"
+  | "crustaceos"
+  | "huevos"
+  | "pescado"
+  | "cacahuetes"
+  | "soja"
+  | "lacteos"
+  | "frutos_cascara"
+  | "apio"
+  | "mostaza"
+  | "sesamo"
+  | "sulfitos"
+  | "altramuces"
+  | "moluscos";
+
 export type Product = {
   id: string;
   categoryId: string;
@@ -86,6 +102,12 @@ export type Product = {
   taxRate: TaxRate;
   available: boolean;
   sortOrder: number;
+  /** Se vende en la carta de pedidos online */
+  onlineAvailable: boolean;
+  description: string;
+  /** null = alérgenos sin declarar; [] = declarado que no tiene ninguno */
+  allergens: AllergenCode[] | null;
+  imageId: string | null;
 };
 
 export type Category = { id: string; name: string; printerId: string | null; sortOrder: number; products: Product[] };
@@ -109,6 +131,7 @@ export type Business = {
   nif: string;
   address: string;
   receiptPrinterId: string | null;
+  phone: string;
 };
 
 export type LogoStyle = "DITHER" | "THRESHOLD";
@@ -130,8 +153,32 @@ export type TicketSettings = TicketDesign & {
 
 export type TestPrintResult = { deviceName: string; ok: boolean; printerName?: string; error?: string };
 
+export type DayKey = "1" | "2" | "3" | "4" | "5" | "6" | "7";
+/** Tramos [apertura, cierre] en "HH:MM" por día; 1 = lunes … 7 = domingo */
+export type WeeklyHours = Partial<Record<DayKey, [string, string][]>>;
+
+export type OnlineOrdersConfig = {
+  enabled: boolean;
+  paused: boolean;
+  prepMinutes: number;
+  hours: WeeklyHours | null;
+  pickupNote: string;
+};
+
+export type OnlineOrdersSettings = OnlineOrdersConfig & {
+  slug: string;
+  pageUrl: string;
+  embedCode: string;
+  paymentsAvailable: boolean;
+  demoPayments: boolean;
+  /** Si ahora mismo un cliente podría pedir, y si no, por qué */
+  accepting: boolean;
+  reason: string | null;
+};
+
 export type Settings = {
   business: Business;
+  onlineOrders: OnlineOrdersSettings;
   ticket: TicketSettings;
   verifactu: {
     enabled: boolean;
@@ -195,3 +242,29 @@ export type OnlinePayment = {
 };
 
 export type TableQr = { tableId: string; label: string; url: string };
+
+export type OnlineOrderStatus = "PAID" | "ACCEPTED" | "READY" | "PICKED_UP" | "CANCELLED" | "FAILED";
+export type RefundStatus = "PENDING" | "DONE" | "FAILED";
+
+export type OnlineOrder = {
+  id: string;
+  number: number;
+  status: OnlineOrderStatus;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  notes: string;
+  pickupAt: string;
+  items: { productId: string; name: string; qty: number; unitCents: number; taxRate: number }[];
+  totalCents: number;
+  createdAt: string;
+  paidAt: string | null;
+  acceptedAt: string | null;
+  readyAt: string | null;
+  pickedUpAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  refundStatus: RefundStatus | null;
+  refundError: string | null;
+  trackingUrl: string;
+};

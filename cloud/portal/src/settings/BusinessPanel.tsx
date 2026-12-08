@@ -6,7 +6,7 @@ import { toast } from "../lib/notify";
 type Props = { business: Business; printers: Printer[]; onSaved: (s: Settings) => void };
 
 export function BusinessPanel({ business, printers, onSaved }: Props) {
-  const [form, setForm] = useState(business);
+  const [form, setForm] = useState({ ...business, phone: business.phone ?? "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (field: keyof Business) => (e: { target: { value: string } }) =>
@@ -17,7 +17,11 @@ export function BusinessPanel({ business, printers, onSaved }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const saved = await api.saveBusiness({ ...form, receiptPrinterId: form.receiptPrinterId || null });
+      const saved = await api.saveBusiness({
+        ...form,
+        phone: form.phone.trim(),
+        receiptPrinterId: form.receiptPrinterId || null,
+      });
       setForm(saved.business);
       onSaved(saved);
       toast("Datos fiscales guardados");
@@ -30,7 +34,10 @@ export function BusinessPanel({ business, printers, onSaved }: Props) {
   return (
     <form className="panel settings-form" onSubmit={submit} aria-label="Datos fiscales">
       <h2>Datos fiscales</h2>
-      <p className="muted small">Aparecen en la cabecera de cada ticket y en los registros que se envían a Hacienda.</p>
+      <p className="muted small">
+        Aparecen en la cabecera de cada ticket y en los registros que se envían a Hacienda. El nombre comercial, la
+        dirección y el teléfono también se ven en la página de pedidos online.
+      </p>
       <div className="form-grid">
         <label>
           Nombre comercial
@@ -53,6 +60,23 @@ export function BusinessPanel({ business, printers, onSaved }: Props) {
         <label>
           Dirección
           <input value={form.address} onChange={set("address")} maxLength={200} placeholder="Calle Mayor 1, Madrid" />
+        </label>
+        <label>
+          Teléfono
+          <input
+            type="tel"
+            value={form.phone}
+            onChange={set("phone")}
+            maxLength={20}
+            placeholder="912 345 678"
+            autoComplete="tel"
+            pattern="\+?[0-9 ]{9,20}"
+            title="Solo números y espacios, opcionalmente con el prefijo +34"
+            aria-describedby="business-phone-hint"
+          />
+          <span className="hint" id="business-phone-hint">
+            Para que los clientes de los pedidos online puedan llamar. Opcional.
+          </span>
         </label>
         <label className="span-2">
           Impresora de tickets de cliente

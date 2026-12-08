@@ -10,8 +10,9 @@ import { DailyBreakdown } from "./DailyBreakdown";
 import { TicketList } from "./TicketList";
 import { InvoiceList } from "./InvoiceList";
 import { needsRefund, OnlinePayments } from "./OnlinePayments";
+import { OnlineOrders, refundFailed } from "./OnlineOrders";
 
-type Tab = "tickets" | "invoices" | "payments";
+type Tab = "tickets" | "invoices" | "payments" | "orders";
 
 export function SalesPage() {
   const [range, setRange] = useState(() => presetRange("today"));
@@ -19,6 +20,15 @@ export function SalesPage() {
   const [tab, setTab] = useState<Tab>("tickets");
   const payments = useResource(api.onlinePayments, ["live:updated"]);
   const refunds = payments.data?.filter(needsRefund).length ?? 0;
+  const orders = useResource(
+    () => {
+      if (!range.from || !range.to || range.from > range.to) return Promise.reject(new Error("Revisa las fechas"));
+      return api.onlineOrders(fromDateInput(range.from), addDays(fromDateInput(range.to), 1));
+    },
+    ["orders:updated"],
+    [range.from, range.to],
+  );
+  const failedOrderRefunds = orders.data?.filter(refundFailed).length ?? 0;
 
   const sales = useResource(
     () => {
@@ -50,6 +60,7 @@ export function SalesPage() {
             ["tickets", "Tickets"],
             ["invoices", "Facturas"],
             ["payments", "Pagos móvil"],
+            ["orders", "Pedidos online"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button
@@ -61,6 +72,9 @@ export function SalesPage() {
           >
             {label}
             {id === "payments" && refunds > 0 && <span className="tab-alert">{refunds} a devolver</span>}
+            {id === "orders" && failedOrderRefunds > 0 && (
+              <span className="tab-alert">{failedOrderRefunds} sin devolver</span>
+            )}
           </button>
         ))}
       </div>
@@ -81,6 +95,14 @@ export function SalesPage() {
       )}
 
       {tab === "invoices" && <InvoiceList range={range} />}
+      {tab === "orders" && (
+        <>
+          <LoadState error={orders.error} loading={!orders.data} />
+          {orders.data && !orders.error && (
+            <OnlineOrders orders={orders.data} multiDay={multiDay} onChanged={orders.reload} />
+          )}
+        </>
+      )}
       {tab === "payments" && (
         <>
           <LoadState error={payments.error} loading={!payments.data} />

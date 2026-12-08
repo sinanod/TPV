@@ -1339,3 +1339,434 @@ textarea {
     position: static;
   }
 }
+
+/* ---------- Carta online en el formulario de producto ---------- */
+.modal.wide {
+  max-width: 640px;
+}
+.form-grid.compact {
+  margin: 0;
+}
+.sub-fieldset,
+fieldset.allergens,
+fieldset.hours-editor {
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem 0.9rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.sub-fieldset > legend,
+fieldset.allergens > legend,
+fieldset.hours-editor > legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+  color: var(--text);
+}
+fieldset.allergens {
+  gap: 0.5rem;
+}
+fieldset.allergens p {
+  margin: 0;
+}
+fieldset.allergens.invalid {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+.allergen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.35rem 0.75rem;
+}
+.allergen-grid label.checkbox,
+.none-option {
+  font-size: 0.9rem;
+}
+.none-option {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 0.5rem;
+}
+label.checkbox input:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.photo-field {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+.photo-preview {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.field-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.product-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+/* ---------- Ajustes: pedidos online ---------- */
+.status-line {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin: 0 0 1rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+.status-line p {
+  margin: 0;
+}
+.status-line p + p {
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+.status-dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  margin-top: 0.35rem;
+  background: var(--muted);
+}
+.status-line.ok {
+  border-color: rgba(62, 207, 122, 0.45);
+  background: rgba(62, 207, 122, 0.08);
+  color: var(--online);
+}
+.status-line.ok .status-dot {
+  background: var(--online);
+  box-shadow: 0 0 0 3px rgba(62, 207, 122, 0.25);
+}
+.status-line.warn {
+  border-color: rgba(255, 209, 102, 0.45);
+  background: rgba(255, 209, 102, 0.08);
+  color: var(--warn);
+}
+.status-line.warn .status-dot {
+  background: var(--warn);
+}
+.switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+.switch-row .hint {
+  flex-basis: 100%;
+}
+.online-orders-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.online-orders-form .form-grid {
+  margin: 0;
+}
+.online-orders-form .form-actions {
+  gap: 0.5rem;
+  margin: 0;
+}
+.hours-editor .hint {
+  margin: 0;
+}
+.hours-day {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+.hours-day-name {
+  font-weight: 600;
+  padding-top: 0.45rem;
+}
+.hours-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  align-items: center;
+  min-height: 2.2rem;
+}
+.hours-ranges > .muted {
+  padding-top: 0.1rem;
+}
+.hours-ranges .error {
+  flex-basis: 100%;
+}
+.hours-range {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.hours-range input {
+  /* Cabe «12:00 a. m.» si el navegador usa formato de 12 horas */
+  width: 8.8rem;
+  padding: 0.4rem 0.45rem;
+}
+.hours-range input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.btn.icon {
+  padding: 0.2rem 0.55rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.hours-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.copy-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0.5rem 0 1rem;
+}
+.page-url {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.slug-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: flex-end;
+}
+.slug-form label {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.slug-form > .btn {
+  margin-bottom: 1.35rem;
+}
+.slug-input {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.slug-input:focus-within {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.slug-prefix {
+  padding: 0.55rem 0 0.55rem 0.6rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: none;
+  max-width: 60%;
+}
+.slug-input input {
+  border: none;
+  background: transparent;
+  padding-left: 0.1rem;
+}
+.slug-input input:focus-visible {
+  outline: none;
+}
+.embed-qr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 1.5rem;
+}
+.embed-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.embed-box h3,
+.qr-box h3 {
+  margin: 0;
+}
+.embed-box p {
+  margin: 0;
+}
+textarea.code {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+.embed-box details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.embed-box summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.embed-box details[open] > * + * {
+  margin-top: 0.5rem;
+}
+.qr-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.qr-box p {
+  margin: 0;
+}
+.qr-preview {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 8px;
+}
+a.btn {
+  display: inline-block;
+  text-decoration: none;
+}
+a.btn.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.qr-poster {
+  display: none;
+}
+@media (max-width: 720px) {
+  .hours-day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .hours-day-name {
+    padding-top: 0;
+  }
+  .hours-actions {
+    justify-content: flex-start;
+  }
+  .embed-qr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .slug-form > .btn {
+    margin-bottom: 0;
+    width: 100%;
+  }
+  .photo-field {
+    flex-direction: column;
+  }
+}
+@media print {
+  body.print-qr-poster #root {
+    display: none !important;
+  }
+  body.print-qr-poster .qr-poster {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8mm;
+    min-height: 250mm;
+    color: #000;
+    text-align: center;
+    font-family: system-ui, sans-serif;
+  }
+  .qr-poster img {
+    width: 120mm;
+    height: 120mm;
+  }
+  .qr-poster-title {
+    font-size: 28pt;
+    font-weight: 700;
+    margin: 0;
+  }
+  .qr-poster-url {
+    font-size: 16pt;
+    margin: 0;
+  }
+}
+
+/* ---------- Ventas: pedidos online ---------- */
+.order-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.order-items li {
+  white-space: nowrap;
+}
+.badge.order-paid {
+  color: var(--warn);
+  border-color: rgba(255, 209, 102, 0.45);
+}
+.badge.order-accepted {
+  color: var(--link);
+  border-color: rgba(125, 179, 255, 0.45);
+}
+.badge.order-ready {
+  color: #0b1f14;
+  background: var(--online);
+  border-color: var(--online);
+}
+.badge.order-picked_up {
+  color: var(--muted);
+}
+.badge.order-cancelled,
+.badge.order-failed {
+  color: var(--error);
+  border-color: rgba(255, 107, 107, 0.5);
+}
+.data-table tr.row-done td {
+  color: var(--muted);
+}
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* El texto oculto (absoluto) queda dentro del scroll de la tabla */
+.tracking-link {
+  position: relative;
+}

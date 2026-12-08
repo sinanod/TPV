@@ -11,7 +11,7 @@ export function DemoCheckout({ paymentId }: { paymentId: string }) {
     publicApi.payment(paymentId).then(setPayment, (e) => setError((e as Error).message));
   }, [paymentId]);
 
-  const back = payment ? `/m/${encodeURIComponent(payment.tableToken)}?pago=${encodeURIComponent(payment.id)}` : null;
+  const back = payment?.returnUrl ?? null;
 
   async function finish(action: "confirm" | "cancel") {
     if (!payment || !back) return;
@@ -39,7 +39,7 @@ export function DemoCheckout({ paymentId }: { paymentId: string }) {
       ) : (
         <section className="c-card c-center c-checkout">
           <p className="c-muted">{payment.restaurant}</p>
-          <p>{payment.table}</p>
+          <p>{payment.order ? `Pedido nº ${payment.order.number}` : payment.table}</p>
           <p className="c-big" data-testid="demo-amount">
             {euros(payment.amountCents)}
           </p>
@@ -50,7 +50,7 @@ export function DemoCheckout({ paymentId }: { paymentId: string }) {
             <>
               <p>Este pago ya se ha {payment.status === "SUCCEEDED" ? "completado" : "cancelado"}.</p>
               <a className="c-btn" href={back!}>
-                Volver a la cuenta
+                {payment.order ? "Ver el pedido" : "Volver a la cuenta"}
               </a>
             </>
           ) : (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Settings } from "../types";
 import { api, getStoredTenant } from "../lib/api";
 import { toast } from "../lib/notify";
@@ -7,12 +7,21 @@ import { LoadState, PageHeader } from "../components/common";
 import { BusinessPanel } from "./BusinessPanel";
 import { VerifactuPanel } from "./VerifactuPanel";
 import { TicketPanel } from "./TicketPanel";
+import { OnlineOrdersPanel } from "./OnlineOrdersPanel";
 
 export function SettingsPage() {
-  const settings = useResource(api.settings, ["verifactu:updated", "config:updated"]);
+  // devices:updated: si los pedidos online se pueden hacer depende de que haya un TPV conectado
+  const settings = useResource(api.settings, ["verifactu:updated", "config:updated", "devices:updated"]);
   const printers = useResource(api.printers, ["config:updated"]);
   const submissions = useResource(api.submissions, ["verifactu:updated"]);
   const s = settings.data;
+  const reloadSettings = settings.reload;
+
+  // El estado «abierto/cerrado» de los pedidos online cambia con la hora
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === "visible" && reloadSettings(), 60_000);
+    return () => clearInterval(timer);
+  }, [reloadSettings]);
 
   function saved(next: Settings) {
     settings.setData(next);
@@ -34,6 +43,7 @@ export function SettingsPage() {
           />
           <VerifactuPanel verifactu={s.verifactu} submissions={submissions.data} onSaved={saved} />
           <OnlinePaymentsPanel settings={s} onSaved={saved} />
+          <OnlineOrdersPanel settings={s} onSaved={saved} />
           <section className="panel">
             <h2>Tickets por email</h2>
             {s.email.configured ? (
