@@ -1,7 +1,8 @@
 // E2E: TPV local + nube como procesos reales, con AEAT (mTLS), SMTP e
 // impresora de tickets simulados. Recorre vinculación, familias/impresoras,
 // cobro dividido con email, factura VERI*FACTU enviada a la AEAT y pago desde
-// el QR de la mesa aplicado en el TPV.
+// el QR de la mesa aplicado en el TPV, pedidos online y servicios contratados
+// (el operador activa módulos; licencia de TPV y de comanderos).
 //
 // Requisitos: PostgreSQL con el usuario tpv/tpv (como en cloud/server/.env),
 // psql, dependencias instaladas en server/ y cloud/server/, y los
@@ -145,7 +146,13 @@ try {
     AEAT_EXTRA_CA_FILE: `${CERTS}/ca.pem`,
   };
   execSync("npx prisma migrate deploy", { cwd: `${ROOT}/cloud/server`, env: { ...process.env, ...cloudEnv }, stdio: "ignore" });
+  // Alta con el plan básico (solo TPV); el resto lo contrata después el operador
   execSync(`npm run -s tenant -- create --name "Bar Pepe" --username barpepe --password contraseña-segura --demo`, {
+    cwd: `${ROOT}/cloud/server`,
+    env: { ...process.env, ...cloudEnv },
+    stdio: "ignore",
+  });
+  execSync(`npm run -s operator -- create --username operadora --name "Operadora" --password operadora-segura-1`, {
     cwd: `${ROOT}/cloud/server`,
     env: { ...process.env, ...cloudEnv },
     stdio: "ignore",
@@ -154,6 +161,21 @@ try {
   await waitFor(() => fetch(`${CLOUD}/api/health`).then((r) => r.ok), "nube arrancada");
 
   const { token: portal } = await api(CLOUD, "POST", "/api/auth/login", { username: "barpepe", password: "contraseña-segura" });
+
+  // ---------- Servicios contratados ----------
+  log("Operador: el restaurante empieza solo con el TPV; se le contratan los demás servicios");
+  const noQr = await fetch(`${CLOUD}/api/portal/settings/online-payments`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${portal}` },
+    body: JSON.stringify({ enabled: true }),
+  });
+  check(noQr.status === 403, "sin «Pago en mesa» contratado no se puede activar el pago desde el móvil");
+  const { token: operator } = await api(CLOUD, "POST", "/api/operator/login", { username: "operadora", password: "operadora-segura-1" });
+  const tenantRow = (await api(CLOUD, "GET", "/api/operator/tenants", undefined, operator)).find((t) => t.username === "barpepe");
+  const planned = await api(CLOUD, "PUT", `/api/operator/tenants/${tenantRow.id}/modules`, { modules: { tpv: 1, comandero: 1, pedidos_online: 1, pago_mesa: 1 } }, operator);
+  check(planned.modules.comandero.quantity === 1 && planned.modules.pago_mesa.active, "plan: TPV, 1 comandero, pedidos online y pago en mesa");
+  const plan = await api(CLOUD, "GET", "/api/portal/plan", undefined, portal);
+  check(plan.modules.pedidos_online.active && plan.usage.tpv === 0, "el restaurante lo ve en «Mi plan»");
   log("Portal: impresoras de las familias apuntando a la impresora simulada");
   for (const p of (await api(CLOUD, "GET", "/api/portal/printers", undefined, portal)).printers) {
     await api(CLOUD, "PATCH", `/api/portal/printers/${p.id}`, { name: p.name, type: "NETWORK", address: "127.0.0.1", port: 9103, width: 80 }, portal);
@@ -177,7 +199,36 @@ try {
   const status = await api(LOCAL, "GET", "/api/setup/cloud");
   check(status.linked !== false, `vinculado (${JSON.stringify(status).slice(0, 120)}…)`);
 
+  const secondTpv = await fetch(`${CLOUD}/api/sync/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "barpepe", password: "contraseña-segura", deviceName: "PC terraza" }),
+  });
+  check(secondTpv.status === 409, "con 1 TPV contratado no se puede vincular un segundo");
+
   const { token: waiter } = await api(LOCAL, "POST", "/api/auth/login", { pin: "0000" });
+
+  // ---------- Licencia de comanderos ----------
+  log("Comanderos: 1 contratado; el segundo móvil no entra hasta que se amplía el plan");
+  const handheldLogin = (id, name) =>
+    fetch(`${LOCAL}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-TPV-Client": "comandero-android", "X-TPV-Device": id, "X-TPV-Device-Name": encodeURIComponent(name) },
+      body: JSON.stringify({ pin: "1111" }),
+    });
+  check((await handheldLogin("movil-ana-0001", "Móvil de Ana")).status === 200, "primer comandero: entra");
+  const denied = await handheldLogin("movil-luis-0002", "Móvil de Luis");
+  check(denied.status === 403 && /contratados \(1\)/.test((await denied.json()).error), "segundo comandero: sin licencia");
+  await api(LOCAL, "POST", "/api/setup/cloud/sync");
+  const reported = await waitFor(async () => {
+    const d = await api(CLOUD, "GET", `/api/operator/tenants/${tenantRow.id}`, undefined, operator);
+    return d.usage.comandero === 1 ? d : null;
+  }, "comanderos informados a la nube", 20000);
+  check(reported.devices[0].handhelds[0]?.name === "Móvil de Ana", "el operador ve el comandero en uso");
+  await api(CLOUD, "PUT", `/api/operator/tenants/${tenantRow.id}/modules`, { modules: { tpv: 1, comandero: 2, pedidos_online: 1, pago_mesa: 1 } }, operator);
+  // El TPV recibe el cambio en directo (config:updated)
+  await waitFor(async () => ((await handheldLogin("movil-luis-0002", "Móvil de Luis")).status === 200 ? true : null), "licencia para el segundo comandero", 20000);
+  check(true, "ampliado a 2 comanderos: el segundo móvil ya entra");
   const categories = await api(LOCAL, "GET", "/api/categories", undefined, waiter);
   check(categories.length === 3 && categories.every((c) => c.printerId), "carta y familias con impresora recibidas de la nube");
   const product = (name) => categories.flatMap((c) => c.products).find((p) => p.name === name);

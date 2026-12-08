@@ -10,6 +10,16 @@ restaurantes:
   contraseña que le das de alta tú, ve su estado en vivo y sus ventas, y
   gestiona carta, impresoras, mesas y personal. No se puede usar como TPV.
 
+Es **modular**: cada restaurante contrata solo los servicios que quiere y el
+operador de la plataforma los activa desde su panel web (`/operador`):
+
+| Servicio | Qué da | Se contrata por |
+|---|---|---|
+| **TPV** (base) | Servidor local y pantalla de TPV, impresión por familias, cobro, VERI*FACTU, tickets por email, portal | nº de TPV (PC) vinculados |
+| **Comandero** | App de camareros en el móvil (Android) | nº de móviles |
+| **Pedidos online** | Web de pedidos para recoger con pago online | sí/no |
+| **Pago en mesa con QR** | El cliente ve la cuenta y paga desde su móvil | sí/no |
+
 Qué incluye:
 
 - **Comandas por familias**: cada familia de productos tiene su impresora
@@ -48,7 +58,9 @@ Azure y alta de restaurantes en [`cloud/README.md`](./cloud/README.md).
 # 1. Portal en la nube (necesita PostgreSQL)
 cd cloud/server && cp .env.example .env && npm install
 npx prisma migrate dev
-npm run tenant -- create --name "Bar Pepe" --username barpepe --password pepe-demo-2026 --demo
+npm run tenant -- create --name "Bar Pepe" --username barpepe --password pepe-demo-2026 --demo \
+  --modules tpv:1,comandero:3,pedidos_online,pago_mesa
+npm run operator -- create --username operador --name "Operador" --password operador-local-1
 npm run dev                                   # http://localhost:8080
 cd ../portal && npm install && npm run dev    # http://localhost:5174
 
@@ -61,6 +73,7 @@ cd ../server && npm run dev                   # http://localhost:4000
 # 3. Vincular: abre http://localhost:4000 → «Portal: sin vincular · Configurar»
 #    → http://localhost:8080, barpepe / pepe-demo-2026
 #    Entra en el TPV con PIN 1111 (camarera de demo) o 0000 (encargado).
+#    Panel del operador (servicios contratados): http://localhost:5174/operador
 
 # App de escritorio (arranca su propio servidor local)
 cd desktop && npm install && npm run dev

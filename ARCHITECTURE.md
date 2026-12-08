@@ -302,6 +302,44 @@ cliente ──pide y paga──▶ nube ──online-orders:pending──▶ TPV
 - **Pasarela**: la misma interfaz `PaymentProvider` de los pagos en mesa,
   ahora también con devoluciones. Hoy solo hay la de demostración.
 
+## Servicios contratados (módulos)
+
+Cada restaurante contrata servicios sueltos; no hay autoservicio: los activa
+el operador de la plataforma en su panel (`/operador`) y quedan en
+`TenantModule` (servicio + cantidad). Catálogo en `cloud/server/src/lib/modules.ts`.
+
+| Servicio | Cantidad | Dónde se aplica |
+|---|---|---|
+| `tpv` (base, no se puede quitar) | TPV vinculados | la nube rechaza `POST /api/sync/register` por encima del número (409) |
+| `comandero` | móviles | el TPV local: licencia por dispositivo (abajo) |
+| `pedidos_online` | — | la web de pedidos no acepta pedidos y sus ajustes devuelven 403 |
+| `pago_mesa` | — | el QR muestra la cuenta pero no deja pagar; sus ajustes devuelven 403 |
+
+El portal del restaurante oculta lo no contratado y tiene «Mi plan» (con un
+enlace para pedir cambios a `OPERATOR_CONTACT_EMAIL`). Un cambio de plan
+sube la versión de configuración, así que los TPV lo reciben al momento, y
+el portal se refresca con `plan:updated`. Cada acción del operador queda en
+`OperatorAudit`.
+
+**Licencia de comanderos.** La nube no ve los móviles (van por la WiFi del
+local contra el TPV), así que la aplica el servidor local:
+
+1. Todo lo que entra con PIN desde otro equipo es un comandero: la app
+   manda `X-TPV-Client: comandero-android` y un identificador propio
+   (`X-TPV-Device`, generado al instalar) con su nombre
+   (`X-TPV-Device-Name`). El navegador del propio PC del TPV no cuenta.
+2. Se registra en `Handheld` y tienen licencia **los N primeros activos por
+   orden de alta**. N es lo que el snapshot llama
+   `modules.comandero.availableForThisDevice`: los contratados menos los que
+   usan los otros TPV del restaurante. Sin vincular hay 1 de prueba.
+3. El JWT lleva el dispositivo y cada petición comprueba que sigue activo y
+   con licencia: desactivarlo en el TPV (panel «Comanderos» del encargado)
+   o bajar el plan lo echa en la siguiente petición (403
+   `HANDHELD_NOT_ALLOWED`, la app vuelve a la entrada con el motivo).
+4. El TPV informa a la nube de sus comanderos con licencia (evento
+   `device.handhelds`, solo si cambian); la nube recalcula el reparto y
+   avisa a los demás TPV.
+
 ## Emails al cliente
 
 Si en el cobro se indica un email (en el TPV, en Android o en el pago
@@ -317,9 +355,10 @@ el portal y desde ahí o desde el TPV se puede reenviar a otro email.
 | Restaurante en el portal | usuario + contraseña (bcrypt), con rate limit | JWT 12 h, se revalida que la cuenta siga activa en cada petición |
 | TPV local frente a la nube | token de dispositivo aleatorio (256 bits) | revocable desde el portal |
 | Personal en el TPV local | PIN | JWT local 12 h, se revalida que el usuario siga activo |
-| Operador de la plataforma | CLI con acceso a la base de datos | — |
+| Operador de la plataforma | usuario + contraseña en `/operador` (cuentas creadas con `npm run operator`), con rate limit | JWT 8 h, se revalida que la cuenta siga activa |
+| Comandero frente al TPV local | PIN + identificador del dispositivo | el mismo JWT local, con licencia comprobada en cada petición |
 
-Los tokens de portal y de dispositivo no son intercambiables.
+Los tokens de portal, de operador y de dispositivo no son intercambiables.
 
 ## API del servidor local (`server/`, puerto 4000)
 
@@ -345,6 +384,10 @@ Los tokens de portal y de dispositivo no son intercambiables.
 - `GET /api/dashboard/summary`
 - Pedidos online: `GET /api/online-orders`, `POST /api/online-orders/:id/ready|picked-up`,
   `POST /api/online-orders/:id/cancel { reason }`, `POST /api/online-orders/pause { paused }`
+- Comanderos (solo encargado): `GET /api/handhelds`,
+  `POST /api/handhelds/:id/revoke|reactivate`, `DELETE /api/handhelds/:id`.
+  El login acepta las cabeceras `X-TPV-Client`, `X-TPV-Device` y
+  `X-TPV-Device-Name` (licencia de comandero).
 - Vinculación (sin PIN): `GET /api/setup/cloud`,
   `POST /api/setup/cloud/link`, `POST /api/setup/cloud/unlink`,
   `POST /api/setup/cloud/sync`
@@ -374,12 +417,18 @@ Socket.IO `/realtime`: `table:updated`, `order:updated`, `order:sent`,
   `POST /api/public/tables/:token/payments`, `GET /api/public/payments/:id`;
   web de pedidos: `GET /api/public/r/:slug`, `POST /api/public/r/:slug/orders`,
   `GET /api/public/orders/:token`, `GET /api/public/images/:id`
+- Plan: `GET /api/portal/plan`
+- Operador (token de operador): `POST /api/operator/login`, `GET /api/operator/me|catalog|audit`,
+  `GET|POST /api/operator/tenants`, `GET /api/operator/tenants/:id`,
+  `PUT /api/operator/tenants/:id/modules|active|name`,
+  `POST /api/operator/tenants/:id/reset-password`,
+  `POST /api/operator/tenants/:id/devices/:deviceId/revoke`
 - Sincronización: `POST /api/sync/register`, `GET /api/sync/config`,
   `POST /api/sync/events`, `GET /api/sync/online-payments`,
   `GET /api/sync/ticket-logo`, `GET /api/sync/online-orders`,
   `POST /api/sync/online-orders/:id/claim`, `POST /api/sync/online-orders/pause`
 - Socket.IO `/portal` (token de portal): `live:updated`, `config:updated`,
-  `devices:updated`. `/device` (token de dispositivo): `config:updated`,
+  `devices:updated`, `plan:updated`. `/device` (token de dispositivo): `config:updated`,
 `payments:pending`, `online-orders:pending`, `print:sample-receipt` (con
 respuesta del TPV). `/portal` también recibe `orders:updated`.
 

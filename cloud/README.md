@@ -24,6 +24,8 @@ Qué hace el portal:
 - **QR de las mesas**: hoja imprimible; el cliente escanea, ve la cuenta y
   paga desde su móvil (`/m/<token>`, página pública sin login).
 - **Dispositivos**: servidores locales vinculados y revocación.
+- **Mi plan**: los servicios contratados y su uso. Lo no contratado no
+  aparece en el portal.
 
 Lo que hace la nube por detrás: remitir a la AEAT los registros de
 facturación que generan los TPV, mandar los tickets por email y avisar a los
@@ -53,13 +55,40 @@ cloud/
 Todos los datos van separados por restaurante: cada consulta filtra por
 restaurante y los eventos en tiempo real viajan por salas independientes.
 
-## Alta y gestión de restaurantes (CLI)
+## Panel del operador (`/operador`)
 
-No hay registro público: solo el operador da de alta cuentas.
+No hay registro público: solo el operador da de alta cuentas. El día a día
+se hace en `https://<portal>/operador`:
+
+- Alta de restaurantes con su plan (la contraseña se muestra una sola vez).
+- **Servicios contratados** de cada restaurante: TPV (base, nº de TPV),
+  Comandero (nº de móviles), Pedidos online y Pago en mesa con QR. Los
+  cambios llegan al momento al portal del restaurante y a sus TPV.
+- Uso frente a lo contratado (TPV vinculados, comanderos en uso) con avisos.
+- Suspender/reactivar, generar contraseña nueva, desvincular un TPV.
+- Registro de todo lo que hace cada operador.
+
+Las cuentas de operador se crean por CLI (la primera tiene que ser así):
 
 ```bash
 cd cloud/server
-npm run tenant -- create --name "Bar Pepe" --username barpepe [--password X] [--admin-pin 0000] [--demo]
+npm run operator -- create --username ana --name "Ana García" [--password X]   # mínimo 12 caracteres
+npm run operator -- list
+npm run operator -- set-password --username ana [--password X]
+npm run operator -- disable --username ana
+```
+
+Define `OPERATOR_CONTACT_EMAIL` para que «Mi plan» enseñe a los restaurantes
+a quién pedir cambios.
+
+## Alta y gestión de restaurantes (CLI)
+
+También se puede hacer todo desde la línea de comandos:
+
+```bash
+cd cloud/server
+npm run tenant -- create --name "Bar Pepe" --username barpepe [--password X] [--admin-pin 0000] [--demo] \
+                         [--modules tpv:1,comandero:3,pedidos_online,pago_mesa]   # por defecto, solo tpv:1
 npm run tenant -- list
 npm run tenant -- set-password --username barpepe [--password X]
 npm run tenant -- disable --username barpepe    # bloquea portal y sincronización
@@ -84,7 +113,9 @@ cd cloud/server
 cp .env.example .env               # ajusta DATABASE_URL (y SMTP si quieres emails)
 npm install
 npx prisma migrate dev             # crea las tablas
-npm run tenant -- create --name "Demo" --username demo --password demo-password-1 --demo
+npm run tenant -- create --name "Demo" --username demo --password demo-password-1 --demo \
+  --modules tpv:2,comandero:5,pedidos_online,pago_mesa
+npm run operator -- create --username operador --name "Operador" --password operador-local-1
 npm run dev                        # API en http://localhost:8080
 
 cd ../portal
@@ -182,8 +213,10 @@ La plantilla abre el firewall de PostgreSQL a la IP que pasaste en
 ```bash
 cd cloud/server && npm install
 export DATABASE_URL='postgresql://tpvadmin:<contraseña-url-encoded>@<postgresHost>:5432/tpv?sslmode=require'
-npm run tenant -- create --name "Bar Pepe" --username barpepe
+npm run operator -- create --username <tú> --name "<Tu nombre>"   # una vez
 ```
+
+A partir de ahí, las altas se hacen en `https://<portal>/operador`.
 
 Si tu IP cambia:
 

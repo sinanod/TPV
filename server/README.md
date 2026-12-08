@@ -61,6 +61,15 @@ recoger» (sin mesa), la imprime por familias, apunta el cobro online (que
 emite la factura) y lo confirma. `src/routes/onlineOrders.ts`: listo,
 recogido, cancelar (rectificativa R5 en `src/billing.ts`) y pausa.
 
+## Comanderos (licencia)
+
+Lo que entra con PIN desde otro equipo (app Android, navegador de la sala)
+es un comandero y necesita licencia del servicio «Comandero» contratado en
+la nube (`src/handhelds.ts`): se registra en `Handheld` y tienen licencia
+los N primeros activos. Sin vincular se permite uno de prueba. El encargado
+los ve y desactiva en el TPV (botón «Comanderos»). Más detalle en
+[`ARCHITECTURE.md`](../ARCHITECTURE.md#servicios-contratados-módulos).
+
 ## Tests
 
 ```bash
