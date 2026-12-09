@@ -5,7 +5,13 @@ import { OrderLines } from "../components/common";
 type Props = { orders: Order[]; zoneOfTable: Map<string, string> };
 
 export function OpenOrders({ orders, zoneOfTable }: Props) {
-  if (!orders.length) return <p className="muted">No hay comandas abiertas.</p>;
+  if (!orders.length)
+    return (
+      <div className="empty-state">
+        <p>No hay cuentas abiertas ahora mismo.</p>
+        <p className="muted small">Cuando se abra una mesa en el TPV aparecerá aquí con lo que lleva pedido.</p>
+      </div>
+    );
 
   return (
     <div className="order-list">
@@ -22,7 +28,7 @@ function OrderCard({ order, zone }: { order: Order; zone?: string }) {
       <header>
         <strong>
           {order.tableLabel}
-          {zone && <span className="muted"> · {zone}</span>}
+          {zone && !order.tableLabel.includes(zone) && <span className="muted"> · {zone}</span>}
         </strong>
         <span className={`badge order-${order.status.toLowerCase()}`}>{ORDER_STATUS[order.status]}</span>
       </header>

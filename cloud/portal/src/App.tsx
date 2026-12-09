@@ -14,6 +14,7 @@ import { PrintersPage } from "./printers/PrintersPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { PlanPage } from "./plan/PlanPage";
 import { PlanProvider } from "./lib/plan";
+import "@fontsource-variable/inter";
 import "./styles.css";
 
 function sectionFromHash(): Section {
@@ -74,10 +75,12 @@ export default function App() {
   const Page = PAGES[section];
   return (
     <PlanProvider>
-      <Header tenant={tenant} section={section} onNavigate={setSection} onLogout={logout} />
-      <main className="app-main">
-        <Page />
-      </main>
+      <div className="app-shell">
+        <Header tenant={tenant} section={section} onNavigate={setSection} onLogout={logout} />
+        <main className="app-main">
+          <Page />
+        </main>
+      </div>
       <Toaster />
     </PlanProvider>
   );

@@ -7,7 +7,9 @@ comandas ni cobrar en caja. Eso se hace siempre en el TPV local de cada restaura
 
 Qué hace el portal:
 
-- **En directo** (solo lectura): mesas, comandas abiertas y caja del día.
+- **Hoy** (solo lectura): cómo va el día frente al mismo día de la semana
+  pasada, plano del salón en directo (tiempo e importe de cada mesa),
+  ocupación por zona, ventas por mes y lo más pedido.
 - **Ventas**: informe por rango de fechas, desglose por forma de pago,
   exportación a CSV.
 - **Configuración**: carta por familias, impresoras (cada familia sale por

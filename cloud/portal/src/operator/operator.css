@@ -1,9 +1,39 @@
-/* Panel del operador: complementa src/styles.css (misma paleta y piezas). */
+/* Panel del operador: complementa src/styles.css (misma paleta y piezas).
+   Cabecera propia arriba: el panel del restaurante usa barra lateral. */
+
+.op-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.op-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.85rem var(--gutter) 0.25rem;
+}
+.op-brand {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+  line-height: 1.3;
+}
+.op-brand strong {
+  font-size: 1.02rem;
+}
 
 .op-nav {
   display: flex;
   gap: 0.25rem;
-  padding: 0 var(--gutter);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 calc(var(--gutter) - 0.9rem);
 }
 .op-nav a {
   padding: 0.6rem 0.9rem;
@@ -26,11 +56,12 @@
   outline-offset: 2px;
 }
 
-.op-main {
+/* Sin barra lateral: el contenido va centrado bajo la cabecera */
+.app-main.op-main {
   max-width: 1200px;
+  margin: 0 auto;
 }
 a.btn {
-  display: inline-block;
   text-decoration: none;
   text-align: center;
 }

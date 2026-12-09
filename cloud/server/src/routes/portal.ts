@@ -7,6 +7,7 @@ import { disconnectDevice, emitToPortal, isDeviceOnline } from "../realtime";
 import { bumpConfig } from "../lib/configSync";
 import { getTenantModules, MODULE_CODES, MODULES, moduleUsage } from "../lib/modules";
 import { config } from "../config";
+import { madridParts, madridTime } from "../lib/hours";
 
 // Lectura del estado del restaurante. El portal no hace operaciones de TPV:
 // no hay rutas para abrir mesas, añadir productos ni cobrar.
@@ -59,6 +60,117 @@ portalRouter.get(
         revenue: round2(revenue),
         count: paidToday._count,
         averageTicket: paidToday._count ? round2(revenue / paidToday._count) : 0,
+      },
+    });
+  }),
+);
+
+// Panel «Hoy»: cómo va la jornada frente al mismo día de la semana pasada a
+// esta misma hora, ocupación por zona, lo más vendido y las ventas por mes.
+// Los días y meses son los de Madrid, sea cual sea la zona del servidor.
+portalRouter.get(
+  "/dashboard",
+  h(async (req, res) => {
+    const tenantId = req.tenantId!;
+    const now = new Date();
+    const dayStart = madridTime(now, 0);
+    const elapsed = now.getTime() - dayStart.getTime();
+    const weekAgoStart = madridTime(new Date(now.getTime() - 7 * 86_400_000), 0);
+    const weekAgoNow = new Date(weekAgoStart.getTime() + elapsed);
+    const { year } = madridParts(now);
+    const lastYearStart = madridTime(new Date(Date.UTC(year - 1, 0, 1, 12)), 0);
+
+    const paidBetween = (from: Date, to: Date) =>
+      prisma.order.aggregate({
+        where: { tenantId, status: "PAID", closedAt: { gte: from, lt: to } },
+        _count: true,
+        _sum: { total: true },
+      });
+
+    const [today, weekAgo, open, zones, soldLines, monthly] = await Promise.all([
+      paidBetween(dayStart, new Date(now.getTime() + 1)),
+      paidBetween(weekAgoStart, weekAgoNow),
+      prisma.order.aggregate({
+        where: { tenantId, status: { in: OPEN_STATUSES } },
+        _count: true,
+        _sum: { total: true },
+      }),
+      prisma.zone.findMany({
+        where: { tenantId },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, tables: { select: { status: true } } },
+      }),
+      // Lo vendido hoy: cuentas cobradas hoy y las que siguen abiertas
+      prisma.orderLine.groupBy({
+        by: ["productName"],
+        where: {
+          order: {
+            tenantId,
+            OR: [{ status: "PAID", closedAt: { gte: dayStart } }, { status: { in: OPEN_STATUSES } }],
+          },
+        },
+        _sum: { qty: true },
+        orderBy: { _sum: { qty: "desc" } },
+        take: 30,
+      }),
+      prisma.$queryRaw<{ y: number; m: number; revenue: number; tickets: number }[]>`
+        SELECT EXTRACT(YEAR FROM local)::int AS y, EXTRACT(MONTH FROM local)::int AS m,
+               COALESCE(SUM(total), 0)::float8 AS revenue, COUNT(*)::int AS tickets
+        FROM (SELECT total, ("closedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Madrid' AS local
+              FROM "Order"
+              WHERE "tenantId" = ${tenantId} AND status = 'PAID' AND "closedAt" >= ${lastYearStart}) t
+        GROUP BY 1, 2`,
+    ]);
+
+    // Importe de lo más vendido (las líneas guardan precio unitario, no total)
+    const names = soldLines.map((l) => l.productName);
+    const amounts = names.length
+      ? await prisma.orderLine.findMany({
+          where: {
+            productName: { in: names },
+            order: {
+              tenantId,
+              OR: [{ status: "PAID", closedAt: { gte: dayStart } }, { status: { in: OPEN_STATUSES } }],
+            },
+          },
+          select: { productName: true, qty: true, unitPrice: true },
+        })
+      : [];
+    const amountByName = new Map<string, number>();
+    for (const l of amounts) amountByName.set(l.productName, (amountByName.get(l.productName) ?? 0) + l.qty * l.unitPrice);
+    const bestSellers = soldLines
+      .map((l) => ({ name: l.productName, qty: l._sum.qty ?? 0, revenue: round2(amountByName.get(l.productName) ?? 0) }))
+      .filter((l) => l.qty > 0)
+      .sort((a, b) => b.qty - a.qty || b.revenue - a.revenue || a.name.localeCompare(b.name, "es"))
+      .slice(0, 8);
+
+    const summary = (a: { _count: number; _sum: { total: number | null } }) => {
+      const revenue = round2(a._sum.total ?? 0);
+      return { revenue, tickets: a._count, averageTicket: a._count ? round2(revenue / a._count) : 0 };
+    };
+    const monthOf = (y: number, m: number) => monthly.find((r) => r.y === y && r.m === m);
+
+    res.json({
+      now,
+      today: summary(today),
+      // Mismo día de la semana pasada, de las 00:00 hasta esta misma hora
+      weekAgo: summary(weekAgo),
+      open: { count: open._count, total: round2(open._sum.total ?? 0) },
+      zones: zones.map((z) => ({
+        id: z.id,
+        name: z.name,
+        tables: z.tables.length,
+        occupied: z.tables.filter((t) => t.status === "OCCUPIED").length,
+        billRequested: z.tables.filter((t) => t.status === "BILL_REQUESTED").length,
+      })),
+      bestSellers,
+      monthly: {
+        year,
+        months: Array.from({ length: 12 }, (_, i) => ({
+          month: i + 1,
+          revenue: round2(monthOf(year, i + 1)?.revenue ?? 0),
+          previous: round2(monthOf(year - 1, i + 1)?.revenue ?? 0),
+        })),
       },
     });
   }),

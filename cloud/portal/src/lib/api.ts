@@ -11,6 +11,7 @@ import type {
   OnlinePayment,
   Order,
   Overview,
+  Dashboard,
   Plan,
   Printer,
   PrintersResponse,
@@ -155,6 +156,7 @@ export const api = {
 
   overview: (since: Date) => request<Overview>(`/portal/overview?since=${encodeURIComponent(since.toISOString())}`),
   floor: () => request<FloorZone[]>("/portal/floor"),
+  dashboard: () => request<Dashboard>("/portal/dashboard"),
   openOrders: () => request<Order[]>("/portal/orders/open"),
   sales: (from: Date, to: Date) => request<Sales>(`/portal/sales?${rangeQuery(from, to)}`),
   invoices: (from: Date, to: Date, aeatStatus: AeatStatus | "") =>

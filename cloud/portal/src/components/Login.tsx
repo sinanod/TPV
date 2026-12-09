@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Store } from "lucide-react";
 import { api, saveSession } from "../lib/api";
 import type { Tenant } from "../types";
 
@@ -27,6 +28,9 @@ export function Login({ onLogin, notice }: Props) {
   return (
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
+        <span className="login-mark" aria-hidden>
+          <Store size={22} />
+        </span>
         <h1>Portal del restaurante</h1>
         <p className="muted small">Administración de la carta, el salón, el personal y las ventas.</p>
         {notice && !error && <p className="notice small">{notice}</p>}

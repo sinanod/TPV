@@ -51,7 +51,7 @@ export function FloorPage() {
         </button>
       </PageHeader>
       <p className="muted small intro">
-        Zonas y mesas del restaurante. El estado en vivo de las mesas está en «En directo».
+        Zonas y mesas del restaurante. El estado en vivo de las mesas está en «Hoy».
       </p>
 
       <LoadState error={floor.error} loading={!zones} />

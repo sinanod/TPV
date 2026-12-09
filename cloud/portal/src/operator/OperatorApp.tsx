@@ -141,9 +141,9 @@ export default function OperatorApp() {
   const section = route.page === "audit" ? "audit" : "tenants";
   return (
     <>
-      <header className="app-header">
-        <div className="header-bar">
-          <div className="brand">
+      <header className="op-header">
+        <div className="op-header-bar">
+          <div className="op-brand">
             <strong>Panel del operador</strong>
             <span className="muted small op-operator-name">{operator.name}</span>
           </div>

@@ -12,10 +12,13 @@ export function Kpi({ label, value, hint }: { label: string; value: ReactNode; h
   );
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
   return (
     <div className="page-header">
-      <h1>{title}</h1>
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p className="page-sub">{subtitle}</p>}
+      </div>
       {children && <div className="page-actions">{children}</div>}
     </div>
   );
@@ -23,7 +26,14 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
 
 export function LoadState({ error, loading }: { error: string | null; loading: boolean }) {
   if (error) return <p className="error panel">No se han podido cargar los datos: {error}</p>;
-  if (loading) return <p className="muted">Cargando…</p>;
+  if (loading)
+    return (
+      <div className="skeleton-block" aria-busy="true" aria-label="Cargando">
+        <span />
+        <span />
+        <span />
+      </div>
+    );
   return null;
 }
 

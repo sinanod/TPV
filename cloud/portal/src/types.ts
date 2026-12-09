@@ -279,3 +279,15 @@ export type OnlineOrder = {
   refundError: string | null;
   trackingUrl: string;
 };
+
+export type DaySummary = { revenue: number; tickets: number; averageTicket: number };
+export type Dashboard = {
+  now: string;
+  today: DaySummary;
+  /** Mismo día de la semana pasada, de las 00:00 hasta esta misma hora */
+  weekAgo: DaySummary;
+  open: { count: number; total: number };
+  zones: { id: string; name: string; tables: number; occupied: number; billRequested: number }[];
+  bestSellers: { name: string; qty: number; revenue: number }[];
+  monthly: { year: number; months: { month: number; revenue: number; previous: number }[] };
+};
