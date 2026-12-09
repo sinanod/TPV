@@ -1,0 +1,688 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T16:03:14Z",
+  "title": "Design System: Portal del restaurante",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Lienzo frío",
+        "canonical": "#f3f5f8",
+        "cssVariable": "--bg",
+        "tonalRamp": [
+          "oklch(15% 0.001 258.3)",
+          "oklch(26% 0.003 258.3)",
+          "oklch(38% 0.004 258.3)",
+          "oklch(49% 0.005 258.3)",
+          "oklch(61% 0.005 258.3)",
+          "oklch(72% 0.004 258.3)",
+          "oklch(84% 0.003 258.3)",
+          "oklch(95% 0.001 258.3)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Blanco tarjeta",
+        "canonical": "#ffffff",
+        "cssVariable": "--surface",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(38% 0.000 89.9)",
+          "oklch(49% 0.000 89.9)",
+          "oklch(61% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "surface-sunken": {
+        "role": "neutral",
+        "displayName": "Hundido",
+        "canonical": "#f7f8fa",
+        "cssVariable": "--surface-2",
+        "tonalRamp": [
+          "oklch(15% 0.001 264.5)",
+          "oklch(26% 0.002 264.5)",
+          "oklch(38% 0.003 264.5)",
+          "oklch(49% 0.003 264.5)",
+          "oklch(61% 0.003 264.5)",
+          "oklch(72% 0.003 264.5)",
+          "oklch(84% 0.002 264.5)",
+          "oklch(95% 0.001 264.5)"
+        ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "#f1f3f7",
+        "cssVariable": "--surface-hover",
+        "tonalRamp": [
+          "oklch(15% 0.001 264.5)",
+          "oklch(26% 0.003 264.5)",
+          "oklch(38% 0.006 264.5)",
+          "oklch(49% 0.006 264.5)",
+          "oklch(61% 0.006 264.5)",
+          "oklch(72% 0.006 264.5)",
+          "oklch(84% 0.003 264.5)",
+          "oklch(95% 0.001 264.5)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Filete",
+        "canonical": "#e6e9ef",
+        "cssVariable": "--border",
+        "tonalRamp": [
+          "oklch(15% 0.002 264.5)",
+          "oklch(26% 0.005 264.5)",
+          "oklch(38% 0.009 264.5)",
+          "oklch(49% 0.009 264.5)",
+          "oklch(61% 0.009 264.5)",
+          "oklch(72% 0.009 264.5)",
+          "oklch(84% 0.005 264.5)",
+          "oklch(95% 0.002 264.5)"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Filete marcado",
+        "canonical": "#d4d9e2",
+        "cssVariable": "--border-strong",
+        "tonalRamp": [
+          "oklch(15% 0.002 262.4)",
+          "oklch(26% 0.008 262.4)",
+          "oklch(38% 0.013 262.4)",
+          "oklch(49% 0.013 262.4)",
+          "oklch(61% 0.013 262.4)",
+          "oklch(72% 0.013 262.4)",
+          "oklch(84% 0.008 262.4)",
+          "oklch(95% 0.002 262.4)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#111827",
+        "cssVariable": "--text",
+        "tonalRamp": [
+          "oklch(15% 0.006 264.7)",
+          "oklch(26% 0.019 264.7)",
+          "oklch(38% 0.031 264.7)",
+          "oklch(49% 0.032 264.7)",
+          "oklch(61% 0.032 264.7)",
+          "oklch(72% 0.031 264.7)",
+          "oklch(84% 0.019 264.7)",
+          "oklch(95% 0.006 264.7)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Tinta 2",
+        "canonical": "#374151",
+        "cssVariable": "--text-2",
+        "tonalRamp": [
+          "oklch(15% 0.005 259.7)",
+          "oklch(26% 0.018 259.7)",
+          "oklch(38% 0.030 259.7)",
+          "oklch(49% 0.031 259.7)",
+          "oklch(61% 0.031 259.7)",
+          "oklch(72% 0.030 259.7)",
+          "oklch(84% 0.018 259.7)",
+          "oklch(95% 0.005 259.7)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Apagado",
+        "canonical": "#5d6677",
+        "cssVariable": "--muted",
+        "tonalRamp": [
+          "oklch(15% 0.005 263.2)",
+          "oklch(26% 0.017 263.2)",
+          "oklch(38% 0.029 263.2)",
+          "oklch(49% 0.029 263.2)",
+          "oklch(61% 0.029 263.2)",
+          "oklch(72% 0.029 263.2)",
+          "oklch(84% 0.017 263.2)",
+          "oklch(95% 0.005 263.2)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Tenue",
+        "canonical": "#8a93a3",
+        "cssVariable": "--faint",
+        "tonalRamp": [
+          "oklch(15% 0.005 262.1)",
+          "oklch(26% 0.015 262.1)",
+          "oklch(38% 0.026 262.1)",
+          "oklch(49% 0.026 262.1)",
+          "oklch(61% 0.026 262.1)",
+          "oklch(72% 0.026 262.1)",
+          "oklch(84% 0.015 262.1)",
+          "oklch(95% 0.005 262.1)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Azul de acción",
+        "canonical": "#2563eb",
+        "cssVariable": "--accent",
+        "tonalRamp": [
+          "oklch(15% 0.038 262.9)",
+          "oklch(26% 0.126 262.9)",
+          "oklch(38% 0.213 262.9)",
+          "oklch(49% 0.215 262.9)",
+          "oklch(61% 0.215 262.9)",
+          "oklch(72% 0.213 262.9)",
+          "oklch(84% 0.126 262.9)",
+          "oklch(95% 0.038 262.9)"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Azul de acción (hover)",
+        "canonical": "#1d4fd8",
+        "cssVariable": "--accent-hover",
+        "tonalRamp": [
+          "oklch(15% 0.038 264.2)",
+          "oklch(26% 0.126 264.2)",
+          "oklch(38% 0.214 264.2)",
+          "oklch(49% 0.216 264.2)",
+          "oklch(61% 0.216 264.2)",
+          "oklch(72% 0.214 264.2)",
+          "oklch(84% 0.126 264.2)",
+          "oklch(95% 0.038 264.2)"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Azul lavado",
+        "canonical": "#eaf1fe",
+        "cssVariable": "--accent-soft",
+        "tonalRamp": [
+          "oklch(15% 0.003 263.0)",
+          "oklch(26% 0.011 263.0)",
+          "oklch(38% 0.019 263.0)",
+          "oklch(49% 0.019 263.0)",
+          "oklch(61% 0.019 263.0)",
+          "oklch(72% 0.019 263.0)",
+          "oklch(84% 0.011 263.0)",
+          "oklch(95% 0.003 263.0)"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Azul tinta",
+        "canonical": "#1e47c2",
+        "cssVariable": "--accent-ink",
+        "tonalRamp": [
+          "oklch(15% 0.035 264.9)",
+          "oklch(26% 0.115 264.9)",
+          "oklch(38% 0.195 264.9)",
+          "oklch(49% 0.197 264.9)",
+          "oklch(61% 0.197 264.9)",
+          "oklch(72% 0.195 264.9)",
+          "oklch(84% 0.115 264.9)",
+          "oklch(95% 0.035 264.9)"
+        ]
+      },
+      "link": {
+        "role": "primary",
+        "displayName": "Azul enlace",
+        "canonical": "#1f5ad8",
+        "cssVariable": "--link",
+        "tonalRamp": [
+          "oklch(15% 0.036 262.7)",
+          "oklch(26% 0.118 262.7)",
+          "oklch(38% 0.201 262.7)",
+          "oklch(49% 0.203 262.7)",
+          "oklch(61% 0.203 262.7)",
+          "oklch(72% 0.201 262.7)",
+          "oklch(84% 0.118 262.7)",
+          "oklch(95% 0.036 262.7)"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Verde correcto",
+        "canonical": "#137a43",
+        "cssVariable": "--success",
+        "tonalRamp": [
+          "oklch(15% 0.022 153.4)",
+          "oklch(26% 0.072 153.4)",
+          "oklch(38% 0.122 153.4)",
+          "oklch(49% 0.124 153.4)",
+          "oklch(61% 0.124 153.4)",
+          "oklch(72% 0.122 153.4)",
+          "oklch(84% 0.072 153.4)",
+          "oklch(95% 0.022 153.4)"
+        ]
+      },
+      "error": {
+        "role": "tertiary",
+        "displayName": "Rojo error",
+        "canonical": "#c62f2f",
+        "cssVariable": "--error",
+        "tonalRamp": [
+          "oklch(15% 0.033 26.1)",
+          "oklch(26% 0.110 26.1)",
+          "oklch(38% 0.186 26.1)",
+          "oklch(49% 0.188 26.1)",
+          "oklch(61% 0.188 26.1)",
+          "oklch(72% 0.186 26.1)",
+          "oklch(84% 0.110 26.1)",
+          "oklch(95% 0.033 26.1)"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Ocre aviso",
+        "canonical": "#9a5b00",
+        "cssVariable": "--warn",
+        "tonalRamp": [
+          "oklch(15% 0.021 65.1)",
+          "oklch(26% 0.070 65.1)",
+          "oklch(38% 0.118 65.1)",
+          "oklch(49% 0.119 65.1)",
+          "oklch(61% 0.119 65.1)",
+          "oklch(72% 0.118 65.1)",
+          "oklch(84% 0.070 65.1)",
+          "oklch(95% 0.021 65.1)"
+        ]
+      },
+      "serious": {
+        "role": "tertiary",
+        "displayName": "Teja grave",
+        "canonical": "#b4470f",
+        "cssVariable": "--serious",
+        "tonalRamp": [
+          "oklch(15% 0.027 42.3)",
+          "oklch(26% 0.090 42.3)",
+          "oklch(38% 0.153 42.3)",
+          "oklch(49% 0.154 42.3)",
+          "oklch(61% 0.154 42.3)",
+          "oklch(72% 0.153 42.3)",
+          "oklch(84% 0.090 42.3)",
+          "oklch(95% 0.027 42.3)"
+        ]
+      },
+      "online": {
+        "role": "tertiary",
+        "displayName": "Verde en línea",
+        "canonical": "#16a34a",
+        "cssVariable": "--online",
+        "tonalRamp": [
+          "oklch(15% 0.030 149.2)",
+          "oklch(26% 0.099 149.2)",
+          "oklch(38% 0.168 149.2)",
+          "oklch(49% 0.170 149.2)",
+          "oklch(61% 0.170 149.2)",
+          "oklch(72% 0.168 149.2)",
+          "oklch(84% 0.099 149.2)",
+          "oklch(95% 0.030 149.2)"
+        ]
+      },
+      "table-free": {
+        "role": "secondary",
+        "displayName": "Verde libre",
+        "canonical": "#16a34a",
+        "cssVariable": "--free",
+        "tonalRamp": [
+          "oklch(15% 0.030 149.2)",
+          "oklch(26% 0.099 149.2)",
+          "oklch(38% 0.168 149.2)",
+          "oklch(49% 0.170 149.2)",
+          "oklch(61% 0.170 149.2)",
+          "oklch(72% 0.168 149.2)",
+          "oklch(84% 0.099 149.2)",
+          "oklch(95% 0.030 149.2)"
+        ]
+      },
+      "table-occupied": {
+        "role": "secondary",
+        "displayName": "Coral ocupada",
+        "canonical": "#d03f2b",
+        "cssVariable": "--occupied",
+        "tonalRamp": [
+          "oklch(15% 0.033 31.0)",
+          "oklch(26% 0.108 31.0)",
+          "oklch(38% 0.183 31.0)",
+          "oklch(49% 0.185 31.0)",
+          "oklch(61% 0.185 31.0)",
+          "oklch(72% 0.183 31.0)",
+          "oklch(84% 0.108 31.0)",
+          "oklch(95% 0.033 31.0)"
+        ]
+      },
+      "table-bill": {
+        "role": "secondary",
+        "displayName": "Ámbar cuenta",
+        "canonical": "#f0ad1f",
+        "cssVariable": "--bill",
+        "tonalRamp": [
+          "oklch(15% 0.028 79.3)",
+          "oklch(26% 0.092 79.3)",
+          "oklch(38% 0.156 79.3)",
+          "oklch(49% 0.158 79.3)",
+          "oklch(61% 0.158 79.3)",
+          "oklch(72% 0.156 79.3)",
+          "oklch(84% 0.092 79.3)",
+          "oklch(95% 0.028 79.3)"
+        ]
+      },
+      "table-bill-ink": {
+        "role": "secondary",
+        "displayName": "Tinta ámbar",
+        "canonical": "#3d2a00",
+        "cssVariable": "--bill-ink",
+        "tonalRamp": [
+          "oklch(15% 0.011 82.0)",
+          "oklch(26% 0.036 82.0)",
+          "oklch(38% 0.061 82.0)",
+          "oklch(49% 0.062 82.0)",
+          "oklch(61% 0.062 82.0)",
+          "oklch(72% 0.061 82.0)",
+          "oklch(84% 0.036 82.0)",
+          "oklch(95% 0.011 82.0)"
+        ]
+      },
+      "comparison-gray": {
+        "role": "neutral",
+        "displayName": "Gris de comparación",
+        "canonical": "#c9d1de",
+        "cssVariable": null,
+        "tonalRamp": [
+          "oklch(15% 0.004 260.2)",
+          "oklch(26% 0.012 260.2)",
+          "oklch(38% 0.020 260.2)",
+          "oklch(49% 0.020 260.2)",
+          "oklch(61% 0.020 260.2)",
+          "oklch(72% 0.020 260.2)",
+          "oklch(84% 0.012 260.2)",
+          "oklch(95% 0.004 260.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Solo la cifra protagonista del panel «Hoy»; 2rem en móvil."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de página; 1.4rem en móvil."
+      },
+      "stat": {
+        "displayName": "Cifra de indicador",
+        "purpose": "Cifras de los indicadores; 1.3rem en móvil."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título de tarjeta (h2 de panel)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto general; 14.5px en móvil; párrafos a 70ch como máximo."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Etiquetas de formulario, indicador y leyenda, en minúscula de frase."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Insignias y textos de apoyo pequeños."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgba(16,24,40,.04), 0 2px 6px rgba(16,24,40,.04)",
+        "purpose": "Tarjetas e indicadores en reposo."
+      },
+      {
+        "name": "pop",
+        "value": "0 12px 32px rgba(16,24,40,.14), 0 2px 6px rgba(16,24,40,.06)",
+        "purpose": "Lo que flota: modal, tooltip, aviso emergente, cajón móvil abierto, tarjeta de acceso."
+      },
+      {
+        "name": "control",
+        "value": "0 1px 2px rgba(16,24,40,.05)",
+        "purpose": "Botones con borde en reposo; desaparece al pulsar."
+      },
+      {
+        "name": "segment-active",
+        "value": "0 1px 2px rgba(16,24,40,.08), 0 1px 4px rgba(16,24,40,.05)",
+        "purpose": "Opción elegida del selector de zona."
+      },
+      {
+        "name": "table-status",
+        "value": "0 2px 6px color-mix(in srgb, var(--occupied|--bill) 30–35%, transparent)",
+        "purpose": "Halo teñido bajo las baldosas ocupada y pide la cuenta."
+      },
+      {
+        "name": "tile-hover",
+        "value": "0 6px 16px rgba(16,24,40,.1)",
+        "purpose": "Baldosa de mesa señalada, junto a translateY(-1px)."
+      },
+      {
+        "name": "focus-field",
+        "value": "0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent)",
+        "purpose": "Anillo de foco de campos de texto."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Lo que se mueve o cambia de estado: baldosas de mesa (200ms), modal y aviso (pop-in 200ms), cajón móvil (250ms)."
+      },
+      {
+        "name": "hover-state",
+        "value": "150ms ease",
+        "purpose": "Fondo, borde, color y sombra de botones, chips, campos y navegación; giro del chevron de «Ver como tabla»."
+      },
+      {
+        "name": "fade-in",
+        "value": "150ms ease-out",
+        "purpose": "Velo de modal y de cajón."
+      },
+      {
+        "name": "live-pulse",
+        "value": "2s ease-out infinite",
+        "purpose": "Anillo del punto «en directo»; nada más late."
+      },
+      {
+        "name": "shimmer",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "Esqueleto de carga."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation/transition-duration: 0.01ms",
+        "purpose": "prefers-reduced-motion: reduce anula todo."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "dashboard-2col",
+        "value": "1280px"
+      },
+      {
+        "name": "two-col",
+        "value": "1100px"
+      },
+      {
+        "name": "drawer",
+        "value": "1024px"
+      },
+      {
+        "name": "ticket-preview",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón primario",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de la vista; uno por vista.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Guardar cambios</button>",
+      "css": ".ds-btn { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:inline-flex; align-items:center; gap:.45rem; min-height:2.5rem; padding:.5rem 1rem; border-radius:var(--radius-sm,10px); font-size:.95rem; font-weight:600; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, box-shadow .15s ease; } .ds-btn:focus-visible { outline:2px solid var(--accent,#2563eb); outline-offset:2px; } .ds-btn-primary { background:var(--accent,#2563eb); border:1px solid var(--accent,#2563eb); color:#fff; box-shadow:0 1px 2px rgba(16,24,40,.05); } .ds-btn-primary:hover { background:var(--accent-hover,#1d4fd8); border-color:var(--accent-hover,#1d4fd8); } .ds-btn-primary:active { box-shadow:none; }"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Botón por defecto: blanco con borde y sombra de control.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Exportar CSV</button>",
+      "css": ".ds-btn { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:inline-flex; align-items:center; gap:.45rem; min-height:2.5rem; padding:.5rem 1rem; border-radius:var(--radius-sm,10px); font-size:.95rem; font-weight:600; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, box-shadow .15s ease; } .ds-btn:focus-visible { outline:2px solid var(--accent,#2563eb); outline-offset:2px; } .ds-btn-secondary { background:var(--surface,#fff); border:1px solid var(--border-strong,#d4d9e2); color:var(--text,#111827); box-shadow:0 1px 2px rgba(16,24,40,.05); } .ds-btn-secondary:hover { background:var(--surface-hover,#f1f3f7); border-color:color-mix(in srgb, #d4d9e2 60%, #5d6677); } .ds-btn-secondary:active { box-shadow:none; }"
+    },
+    {
+      "name": "Borrar discreto (por fila)",
+      "kind": "button",
+      "refersTo": "button-danger-quiet",
+      "description": "Borrar en cada fila de tabla: gris en reposo, rojo solo al señalar o enfocar.",
+      "html": "<button class=\"ds-btn ds-btn-quiet\">Borrar</button>",
+      "css": ".ds-btn { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:inline-flex; align-items:center; gap:.45rem; min-height:2.5rem; padding:.5rem 1rem; border-radius:var(--radius-sm,10px); font-size:.95rem; font-weight:600; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, box-shadow .15s ease; } .ds-btn:focus-visible { outline:2px solid var(--accent,#2563eb); outline-offset:2px; } .ds-btn-quiet { min-height:2rem; padding:.3rem .7rem; font-size:.85rem; background:transparent; border:1px solid transparent; color:var(--muted,#5d6677); } .ds-btn-quiet:hover, .ds-btn-quiet:focus-visible { color:var(--error,#c62f2f); background:color-mix(in srgb, #c62f2f 7%, #fff); }"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo con etiqueta encima; foco con borde y anillo azul.",
+      "html": "<label class=\"ds-label\">Nombre del producto<input class=\"ds-input\" placeholder=\"Caña de cerveza\"></label>",
+      "css": ".ds-label { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:flex; flex-direction:column; gap:.35rem; font-size:.85rem; font-weight:500; color:var(--text-2,#374151); max-width:320px; } .ds-input { font:inherit; font-size:.95rem; padding:.6rem .75rem; border-radius:var(--radius-sm,10px); border:1px solid var(--border-strong,#d4d9e2); background:var(--surface,#fff); color:var(--text,#111827); transition:border-color .15s ease, box-shadow .15s ease; } .ds-input::placeholder { color:var(--faint,#8a93a3); } .ds-input:hover { border-color:color-mix(in srgb, #d4d9e2 50%, #5d6677); } .ds-input:focus { outline:none; border-color:var(--accent,#2563eb); box-shadow:0 0 0 3px color-mix(in srgb, #2563eb 18%, transparent); }"
+    },
+    {
+      "name": "Chips de periodo",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Selector de periodo en Ventas; el elegido se rellena de azul.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-active\">Hoy</button><button class=\"ds-chip\">Ayer</button><button class=\"ds-chip\">7 días</button><button class=\"ds-chip\">Este mes</button></div>",
+      "css": ".ds-chips { display:flex; flex-wrap:wrap; gap:.4rem; } .ds-chip { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); padding:.42rem .9rem; border-radius:999px; border:1px solid var(--border-strong,#d4d9e2); background:var(--surface,#fff); color:var(--text-2,#374151); font-size:.88rem; font-weight:500; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, color .15s ease; } .ds-chip:hover { background:var(--surface-hover,#f1f3f7); } .ds-chip:focus-visible { outline:2px solid var(--accent,#2563eb); outline-offset:2px; } .ds-chip-active, .ds-chip-active:hover { background:var(--accent,#2563eb); border-color:var(--accent,#2563eb); color:#fff; }"
+    },
+    {
+      "name": "Navegación lateral",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Elementos de la barra lateral con icono lucide a trazo 1.9; el activo en azul lavado.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"ds-nav-item ds-nav-active\" aria-current=\"page\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/></svg>Hoy</a><a href=\"#\" class=\"ds-nav-item\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/></svg>Ventas</a></nav>",
+      "css": ".ds-nav { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:flex; flex-direction:column; gap:2px; width:224px; padding:.5rem .75rem; background:var(--surface,#fff); } .ds-nav-item { display:flex; align-items:center; gap:.75rem; padding:.6rem .75rem; border-radius:var(--radius-sm,10px); color:var(--text-2,#374151); text-decoration:none; font-size:15px; font-weight:500; transition:background-color .15s ease, color .15s ease; } .ds-nav-item svg { color:var(--faint,#8a93a3); flex-shrink:0; transition:color .15s ease; } .ds-nav-item:hover { background:var(--surface-hover,#f1f3f7); color:var(--text,#111827); } .ds-nav-item:hover svg { color:var(--muted,#5d6677); } .ds-nav-item:focus-visible { outline:2px solid var(--accent,#2563eb); outline-offset:2px; } .ds-nav-active, .ds-nav-active:hover { background:var(--accent-soft,#eaf1fe); color:var(--accent-ink,#1e47c2); font-weight:600; } .ds-nav-active svg, .ds-nav-active:hover svg { color:var(--accent,#2563eb); }"
+    },
+    {
+      "name": "Tarjeta",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Contenedor base: blanco, 14 px, filete y sombra suave. Nunca anidada.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><div><h2>Ocupación</h2><p>Mesas ocupadas por zona</p></div></div><p class=\"ds-card-body\">12 de 24 mesas ocupadas</p></section>",
+      "css": ".ds-card { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); background:var(--surface,#fff); border:1px solid var(--border,#e6e9ef); border-radius:var(--radius,14px); box-shadow:0 1px 2px rgba(16,24,40,.04), 0 2px 6px rgba(16,24,40,.04); padding:1.25rem 1.5rem; max-width:360px; color:var(--text,#111827); } .ds-card-head { margin-bottom:1rem; } .ds-card h2 { margin:0; font-size:1.05rem; font-weight:650; } .ds-card-head p { margin:.15rem 0 0; font-size:.82rem; color:var(--muted,#5d6677); } .ds-card-body { margin:0; }"
+    },
+    {
+      "name": "Indicador con comparación",
+      "kind": "card",
+      "refersTo": "stat-tile",
+      "description": "Cifra del día con el cambio frente al mismo día de la semana pasada; variante protagonista con degradado azul lavado.",
+      "html": "<div class=\"ds-stat ds-stat-hero\"><span class=\"ds-stat-label\">Ventas de hoy</span><strong class=\"ds-stat-value\">1.284,50 €</strong><span class=\"ds-delta\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/></svg><span><b>+12 %</b> vs. el martes pasado</span></span></div>",
+      "css": ".ds-stat { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:flex; flex-direction:column; gap:.35rem; max-width:300px; padding:1.1rem 1.25rem 1.15rem; background:var(--surface,#fff); border:1px solid var(--border,#e6e9ef); border-radius:var(--radius,14px); box-shadow:0 1px 2px rgba(16,24,40,.04), 0 2px 6px rgba(16,24,40,.04); color:var(--text,#111827); font-feature-settings:'cv11','ss01'; } .ds-stat-label { color:var(--muted,#5d6677); font-size:.88rem; font-weight:500; } .ds-stat-value { font-size:1.65rem; font-weight:700; letter-spacing:-.025em; line-height:1.15; } .ds-stat-hero { background:linear-gradient(180deg, var(--accent-soft,#eaf1fe), var(--surface,#fff) 75%); border-color:color-mix(in srgb, #2563eb 18%, #e6e9ef); } .ds-stat-hero .ds-stat-value { font-size:2.35rem; } .ds-delta { display:inline-flex; align-items:center; gap:.35rem; font-size:.85rem; color:var(--muted,#5d6677); } .ds-delta svg, .ds-delta b { color:var(--success,#137a43); } .ds-delta b { font-weight:650; }"
+    },
+    {
+      "name": "Baldosas del plano de mesas",
+      "kind": "custom",
+      "refersTo": "floor-tile-occupied",
+      "description": "Componente firma: libre en tinte verde, ocupada en coral con blanco, pide la cuenta en ámbar con tinta oscura.",
+      "html": "<div class=\"ds-floor\"><div class=\"ds-ft ds-ft-free\"><span class=\"ds-ft-n\">4</span><span class=\"ds-ft-t\">Libre · 4 pax</span></div><div class=\"ds-ft ds-ft-occ\"><span class=\"ds-ft-n\">7</span><span class=\"ds-ft-t\">42 min</span><span class=\"ds-ft-tot\">58,40 €</span></div><div class=\"ds-ft ds-ft-bill\"><span class=\"ds-ft-n\">12</span><span class=\"ds-ft-t\">Pide la cuenta</span><span class=\"ds-ft-tot\">31,00 €</span></div></div>",
+      "css": ".ds-floor { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:grid; grid-template-columns:repeat(3, 118px); gap:.75rem; } .ds-ft { min-height:104px; border-radius:14px; padding:.7rem .8rem; display:flex; flex-direction:column; justify-content:space-between; gap:.25rem; border:1px solid transparent; transition:background-color .2s cubic-bezier(.16,1,.3,1), color .2s cubic-bezier(.16,1,.3,1), border-color .2s cubic-bezier(.16,1,.3,1), box-shadow .2s cubic-bezier(.16,1,.3,1), transform .15s ease; } .ds-ft:hover { transform:translateY(-1px); box-shadow:0 6px 16px rgba(16,24,40,.1); } .ds-ft-n { font-size:1.6rem; font-weight:750; letter-spacing:-.03em; line-height:1; } .ds-ft-t { font-size:.8rem; font-weight:500; line-height:1.25; } .ds-ft-tot { font-size:.98rem; font-weight:700; font-variant-numeric:tabular-nums; } .ds-ft-free { background:color-mix(in srgb, #16a34a 7%, #fff); border-color:color-mix(in srgb, #16a34a 28%, transparent); color:color-mix(in srgb, #16a34a 70%, #111827); } .ds-ft-free .ds-ft-t { color:#137a43; } .ds-ft-occ { background:var(--occupied,#d03f2b); color:#fff; box-shadow:0 2px 6px color-mix(in srgb, #d03f2b 30%, transparent); } .ds-ft-bill { background:var(--bill,#f0ad1f); color:var(--bill-ink,#3d2a00); box-shadow:0 2px 6px color-mix(in srgb, #f0ad1f 35%, transparent); }"
+    },
+    {
+      "name": "Insignias de estado",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Píldoras pequeñas: neutra, información/Enviada en azul, pendiente en ocre, correcto en verde.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge\">3</span><span class=\"ds-badge ds-badge-info\">Enviada</span><span class=\"ds-badge ds-badge-warn\">Pendiente</span><span class=\"ds-badge ds-badge-ok\">Servida</span></div>",
+      "css": ".ds-badges { display:flex; gap:.4rem; flex-wrap:wrap; } .ds-badge { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); display:inline-flex; align-items:center; padding:.15rem .6rem; border-radius:999px; font-size:.76rem; font-weight:600; line-height:1.5; background:var(--surface-2,#f7f8fa); border:1px solid var(--border,#e6e9ef); color:var(--muted,#5d6677); } .ds-badge-info { color:var(--accent-ink,#1e47c2); background:var(--accent-soft,#eaf1fe); border-color:transparent; } .ds-badge-warn { color:var(--warn,#9a5b00); background:color-mix(in srgb, #f0ad1f 16%, #fff); border-color:transparent; } .ds-badge-ok { color:var(--success,#137a43); background:color-mix(in srgb, #16a34a 12%, #fff); border-color:transparent; }"
+    },
+    {
+      "name": "Ver como tabla",
+      "kind": "custom",
+      "description": "Disclosure obligatorio bajo cada gráfico de dos series; chevron lucide que gira 90°.",
+      "html": "<details class=\"ds-tv\"><summary><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg>Ver como tabla</summary><p>Enero · 18.240 € · 16.900 €</p></details>",
+      "css": ".ds-tv { font-family: var(--font, 'Inter Variable', Inter, system-ui, sans-serif); } .ds-tv summary { display:inline-flex; align-items:center; gap:.3rem; cursor:pointer; color:var(--link,#1f5ad8); font-size:.85rem; font-weight:500; list-style:none; } .ds-tv summary::-webkit-details-marker { display:none; } .ds-tv summary:focus-visible { outline:2px solid var(--accent,#2563eb); outline-offset:2px; } .ds-tv summary svg { transition:transform .15s ease; } .ds-tv[open] summary svg { transform:rotate(90deg); } .ds-tv p { font-size:.92rem; font-variant-numeric:tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La libreta de caja a la vista",
+    "overview": "El portal responde a una sola pregunta antes que a ninguna otra: «¿cómo va hoy?». Es el estándar de la categoría (tema claro, barra lateral, panel de indicadores) ejecutado con acabado de primera; el listón es el panel de Square para TPV. Lo familiar y bien hecho gana siempre a lo llamativo: el dueño no tiene que aprender nada para leerlo, desde el móvil o desde el ordenador.\n\nEl mundo es un lienzo gris frío y claro sobre el que descansan tarjetas blancas de esquinas amables, con borde finísimo y una sombra suave desplazada hacia abajo. Un único azul hace todo el trabajo de acción, selección y «dato de este año». La alegría que pide el producto no viene de decoración: viene de las mesas. Verde suave para libre, coral para ocupada, ámbar para «pide la cuenta»; son las únicas notas de color cálido y cada una significa exactamente una cosa.\n\nDensidad media, ritmo tranquilo. El movimiento solo acompaña cambios de estado (150–250 ms, con salida suave), el punto de «en directo» late y el cajón móvil se desliza; nada se anima al cargar y todo respeta `prefers-reduced-motion`.",
+    "keyCharacteristics": [
+      "Lienzo gris frío, tarjetas blancas de 14 px con borde fino y sombra suave.",
+      "Un solo acento azul para acciones, selección, foco y la serie del año actual.",
+      "Los colores de estado de mesa son las únicas notas alegres y tienen significado fijo.",
+      "Inter Variable autoalojada, cifras tabulares en todo lo que se compara.",
+      "Iconos lucide de línea; nada de glifos tipográficos como iconos.",
+      "Movimiento solo de estado, nunca de entrada."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "El azul es el único color de interacción. Si algo se pulsa, está seleccionado o es «este año», es azul; ningún otro tono hace de acento.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Means Bill Rule",
+        "body": "El ámbar lleno significa solo «pide la cuenta». Los avisos usan ocre sobre un tinte claro de ámbar, nunca el bloque ámbar lleno.",
+        "section": "colors"
+      },
+      {
+        "name": "The Derived Tint Rule",
+        "body": "Los fondos de estado no son tokens propios: se derivan con `color-mix(in srgb, <estado> N%, var(--surface))` (7–20 %), y el texto va en el tono legible del estado.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Toda cifra que se compara con otra (importes de tabla, unidades, totales de mesa, ejes, tooltips, recuentos) lleva `font-variant-numeric: tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Etiquetas, botones y títulos van en minúscula de frase y hablan como un compañero («Ver como tabla», «Pide la cuenta»). No hay antetítulos ni etiquetas en versalitas sobre los títulos.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Card Deep Rule",
+        "body": "Una tarjeta nunca contiene otra tarjeta. Dentro de un panel, las agrupaciones se separan con un filete superior (`border-top` de 1 px) o con un `fieldset` de borde fino, no con otra superficie con sombra.",
+        "section": "layout"
+      },
+      {
+        "name": "The Soft Offset Rule",
+        "body": "Las sombras son siempre difusas, desplazadas hacia abajo y teñidas del gris azulado de la tinta (`rgba(16,24,40,…)`); nunca negras, nunca duras.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** poner las cifras del día primero: la vista «Hoy» abre con los indicadores y la comparación con hace 7 días.",
+      "**Do** usar el azul (`accent`) para todo lo seleccionado, pulsable o «de este año», y solo para eso.",
+      "**Do** reservar coral, ámbar y verde de mesa a los estados de mesa y su leyenda; acompañar siempre el color con texto («Pide la cuenta», «Libre · 4 pax»).",
+      "**Do** derivar los fondos de estado con `color-mix` al 7–20 % sobre `surface` en lugar de inventar tokens nuevos.",
+      "**Do** usar iconos lucide (19 px a trazo 1.9 en navegación y chevrons; 15–20 px en botones e indicadores) con `aria-hidden`.",
+      "**Do** dar a todo gráfico de dos series su leyenda, su tooltip al señalar o enfocar y su vista «Ver como tabla».",
+      "**Do** animar solo cambios de estado (150–250 ms, salida `cubic-bezier(0.16,1,0.3,1)` en lo que se mueve) y dejar que `prefers-reduced-motion` lo anule.",
+      "**Do** mostrar el nombre del restaurante como protagonista; el producto usa un nombre provisional neutro."
+    ],
+    "donts": [
+      "**Don't** anidar tarjetas: una tarjeta dentro de otra se separa con un filete, no con otra superficie.",
+      "**Don't** usar el ámbar lleno para avisos genéricos: significa solo «pide la cuenta».",
+      "**Don't** usar glifos tipográficos (›, ▶, ⚠, ✕) como iconos; van iconos lucide.",
+      "**Don't** pintar de rojo los botones de borrar en cada fila; van en la variante discreta y se encienden al señalarlos.",
+      "**Don't** animar nada al cargar ni añadir movimiento decorativo; el esqueleto de carga es la única animación en reposo junto al punto en directo.",
+      "**Don't** usar sombras negras o duras; las sombras son difusas y teñidas de `rgba(16,24,40,…)`.",
+      "**Don't** añadir antetítulos o etiquetas en mayúsculas sobre los títulos.",
+      "**Don't** mostrar cifras sin `tabular-nums` cuando se comparan en columna o en barra."
+    ]
+  }
+}
