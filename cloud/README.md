@@ -3,7 +3,7 @@
 Servicio central que se despliega una sola vez (en Azure) y da servicio a
 todos los restaurantes. **No es un TPV**: no permite abrir mesas, tomar
 comandas ni cobrar en caja. Eso se hace siempre en el TPV local de cada restaurante
-(app de escritorio + Android), que funciona aunque se caiga internet.
+(app de escritorio + comandero en los móviles), que funciona aunque se caiga internet.
 
 Qué hace el portal:
 

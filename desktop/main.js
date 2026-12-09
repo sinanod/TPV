@@ -72,8 +72,8 @@ function getLanAddresses() {
 function injectLanBadge() {
   const lanAddresses = getLanAddresses();
   const message = lanAddresses.length
-    ? `App Android / navegador: ${lanAddresses.map((ip) => `http://${ip}:${SERVER_PORT}`).join("  ·  ")}`
-    : "Sin red local detectada: la app Android no podrá conectarse";
+    ? `Comandero (móviles) / navegador: ${lanAddresses.map((ip) => `http://${ip}:${SERVER_PORT}`).join("  ·  ")}`
+    : "Sin red local detectada: los comanderos no podrán conectarse";
 
   mainWindow.webContents
     .executeJavaScript(

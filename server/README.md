@@ -2,7 +2,7 @@
 
 Servidor del TPV que corre en el PC de cada restaurante: API REST +
 Socket.IO + SQLite. Lo arranca la app de escritorio y a él se conectan la UI
-del TPV y la app Android por la red local. Ver `../ARCHITECTURE.md`.
+del TPV y la app de comandero (`../comandero`, Android e iPhone) por la red local. Ver `../ARCHITECTURE.md`.
 
 ## Uso
 
@@ -63,7 +63,7 @@ recogido, cancelar (rectificativa R5 en `src/billing.ts`) y pausa.
 
 ## Comanderos (licencia)
 
-Lo que entra con PIN desde otro equipo (app Android, navegador de la sala)
+Lo que entra con PIN desde otro equipo (app de comandero, navegador de la sala)
 es un comandero y necesita licencia del servicio «Comandero» contratado en
 la nube (`src/handhelds.ts`): se registra en `Handheld` y tienen licencia
 los N primeros activos. Sin vincular se permite uno de prueba. El encargado

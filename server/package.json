@@ -1,7 +1,7 @@
 {
   "name": "tpv-server",
   "version": "1.0.0",
-  "description": "Servidor TPV: API REST + WebSocket para el panel web y la app Android",
+  "description": "Servidor TPV: API REST + WebSocket para el panel web y la app de comandero",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",

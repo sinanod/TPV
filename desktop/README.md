@@ -2,7 +2,7 @@
 
 Shell de Electron que arranca el servidor TPV (`../server`) y lo muestra como
 aplicación de escritorio. El mismo proceso queda escuchando en la red local,
-así que la app Android y cualquier navegador de la misma WiFi pueden
+así que la app de comandero (Android e iPhone) y cualquier navegador de la misma WiFi pueden
 conectarse a la IP que se muestra en la franja inferior de la ventana.
 
 ## Impresoras USB

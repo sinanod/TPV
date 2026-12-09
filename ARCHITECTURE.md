@@ -3,7 +3,7 @@
 TPV de hostelería al estilo MissTipsi con dos niveles:
 
 - **En cada restaurante**, un TPV local completo: app de escritorio (que es
-  también el servidor) + app Android para los camareros. Es lo único que
+  también el servidor) + app de comandero (Android e iPhone) para los camareros. Es lo único que
   opera: abrir mesas, comandas, envío a cocina/barra y cobro. Funciona sin
   internet.
 - **En la nube (Azure)**, un único portal de administración para todos los
@@ -25,7 +25,7 @@ TPV de hostelería al estilo MissTipsi con dos niveles:
   Restaurante A                  |          Restaurante B ...
   +------------------------------+----+
   | desktop/ (Electron)               |
-  |   └─ server/  Node + SQLite  <--- LAN --- android/ (camareros)
+  |   └─ server/  Node + SQLite  <--- LAN --- comandero/ (móviles)
   |        └─ web/ (UI del TPV)       |
   +-----------------------------------+
 ```
@@ -36,8 +36,8 @@ TPV de hostelería al estilo MissTipsi con dos niveles:
 |---|---|---|
 | `server/` | PC del restaurante | API REST + Socket.IO + SQLite. Fuente de verdad de la operación. Sincroniza con la nube si está vinculado. |
 | `web/` | PC del restaurante | Interfaz del TPV (la sirve `server/`, la muestra `desktop/`). Incluye la pantalla de vinculación con el portal. |
-| `desktop/` | PC del restaurante | Electron: arranca `server/` y muestra `web/`. Enseña la IP local para la app Android. |
-| `android/` | Móviles de los camareros | Comandas contra el servidor local por la WiFi del local. |
+| `desktop/` | PC del restaurante | Electron: arranca `server/` y muestra `web/`. Enseña la IP local para los comanderos. |
+| `comandero/` | Móviles de los camareros (Android e iPhone) | App Expo / React Native: comandas y cobro contra el servidor local por la WiFi del local. |
 | `cloud/server/` | Azure | API multi-restaurante, sincronización, CLI de altas. |
 | `cloud/portal/` | Azure | Web de administración. |
 
@@ -115,7 +115,7 @@ Cada cambio en el portal incrementa `Tenant.configVersion` y emite
 snapshot (`GET /api/sync/config`) y lo aplica en una transacción, haciendo
 upsert por `cloudId`. Además consulta la versión cada 5 minutos por si se
 perdió algún aviso. Al aplicarse, el servidor local emite `config:updated` a
-la UI del TPV y a Android, que recargan.
+la UI del TPV y a los comanderos, que recargan.
 
 Si en el portal se da de baja a un camarero, su sesión en el TPV deja de
 valer al llegar la configuración.
@@ -147,7 +147,7 @@ la impresora de tickets elegida en el portal.
 
 Una mesa se puede cobrar de una vez o por partes:
 
-- **En el TPV o en Android**: importe libre, «dividir entre N» (el reparto
+- **En el TPV o en el comandero**: importe libre, «dividir entre N» (el reparto
   se recalcula tras cada pago) o **por artículos** (cada uno paga lo que ha
   tomado), efectivo con cálculo del cambio o tarjeta, y opcionalmente el
   email del cliente.
@@ -342,7 +342,7 @@ local contra el TPV), así que la aplica el servidor local:
 
 ## Emails al cliente
 
-Si en el cobro se indica un email (en el TPV, en Android o en el pago
+Si en el cobro se indica un email (en el TPV, en el comandero o en el pago
 móvil), la nube manda el ticket por correo al cerrar la cuenta, con el QR
 tributario incrustado. Los envíos van por SMTP desde una cola con
 reintentos (hasta 5, caducan a los 7 días); el estado de cada email se ve en

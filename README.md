@@ -4,7 +4,8 @@ TPV de hostelería al estilo MissTipsi, pensado para dar servicio a muchos
 restaurantes:
 
 - **Cada restaurante** tiene su TPV local: app de escritorio (que hace de
-  servidor) + app Android para las comandas. Funciona aunque se caiga
+  servidor) + app de comandero para los móviles de los camareros (Android e
+  iPhone). Funciona aunque se caiga
   internet.
 - **Un portal en Azure** para todos: cada restaurante entra con el usuario y
   contraseña que le das de alta tú, ve su estado en vivo y sus ventas, y
@@ -16,7 +17,7 @@ operador de la plataforma los activa desde su panel web (`/operador`):
 | Servicio | Qué da | Se contrata por |
 |---|---|---|
 | **TPV** (base) | Servidor local y pantalla de TPV, impresión por familias, cobro, VERI*FACTU, tickets por email, portal | nº de TPV (PC) vinculados |
-| **Comandero** | App de camareros en el móvil (Android) | nº de móviles |
+| **Comandero** | App de camareros en el móvil (Android e iPhone) | nº de móviles |
 | **Pedidos online** | Web de pedidos para recoger con pago online | sí/no |
 | **Pago en mesa con QR** | El cliente ve la cuenta y paga desde su móvil | sí/no |
 
@@ -26,7 +27,7 @@ Qué incluye:
   (barra, cocina…), de red o USB.
 - **Cobro por mesa**: entero o por partes (importe libre, a partes iguales
   o eligiendo artículos), efectivo con cambio o tarjeta, desde el TPV o desde
-  Android; y el cliente puede pagar desde su móvil con el QR de la mesa,
+  el comandero; y el cliente puede pagar desde su móvil con el QR de la mesa,
   también solo lo suyo (pasarela de demostración por ahora).
 - **Ticket por email** al cliente, con el QR tributario.
 - **Ticket con el logo** del restaurante y textos propios, ajustable desde
@@ -47,7 +48,7 @@ Azure y alta de restaurantes en [`cloud/README.md`](./cloud/README.md).
 | `server/` | Servidor del TPV local (Node + SQLite) con sincronización a la nube |
 | `web/` | Interfaz del TPV local |
 | `desktop/` | App de escritorio (Electron): arranca el servidor y muestra el TPV |
-| `android/` | App de comandas para camareros (Kotlin + Compose) |
+| `comandero/` | App de los camareros para Android e iPhone (Expo / React Native) |
 | `cloud/server/` | Backend del portal (Node + PostgreSQL), CLI de altas |
 | `cloud/portal/` | Web del portal de administración (React) |
 | `cloud/infra/` | Plantilla Bicep para Azure |
@@ -79,8 +80,10 @@ cd ../server && npm run dev                   # http://localhost:4000
 cd desktop && npm install && npm run dev
 ```
 
-La app Android (`android/`) se abre en Android Studio; en el login se pone la
-IP del PC del restaurante (la muestra la app de escritorio) y el PIN.
+App de comandero (`comandero/`): `cd comandero && npm install && npx expo start`
+y escanea el QR con **Expo Go** en el móvil (misma WiFi). En la app se pone la
+dirección del PC del TPV (la muestra la app de escritorio) y el PIN. Cómo
+publicarla en Google Play y App Store: [`comandero/README.md`](./comandero/README.md).
 
 Tests: `npm test` en `server/` y en `cloud/server/` (este necesita
 PostgreSQL). Prueba completa local + nube, con AEAT, SMTP e impresora
