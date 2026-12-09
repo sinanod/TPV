@@ -91,7 +91,7 @@ export function PrintersPage() {
                           <button className="btn small ghost" onClick={() => setEditing(p)}>
                             Editar
                           </button>
-                          <button className="btn small danger" onClick={() => remove(p)}>
+                          <button className="btn small danger quiet" onClick={() => remove(p)}>
                             Borrar
                           </button>
                         </td>

@@ -152,7 +152,7 @@ export function CatalogPage() {
                         >
                           Editar
                         </button>
-                        <button className="btn small danger" onClick={() => removeProduct(p)}>
+                        <button className="btn small danger quiet" onClick={() => removeProduct(p)}>
                           Borrar
                         </button>
                       </td>

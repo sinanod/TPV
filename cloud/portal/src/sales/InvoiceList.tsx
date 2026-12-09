@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { AeatStatus, Invoice } from "../types";
 import { api } from "../lib/api";
@@ -74,7 +75,7 @@ export function InvoiceList({ range }: { range: Range }) {
                     >
                       <td className="nowrap">
                         <span className="chevron" aria-hidden>
-                          {open ? "▾" : "▸"}
+                          {open ? <ChevronDown size={16} strokeWidth={1.9} /> : <ChevronRight size={16} strokeWidth={1.9} />}
                         </span>
                         {formatDateTime(i.issuedAt)}
                       </td>

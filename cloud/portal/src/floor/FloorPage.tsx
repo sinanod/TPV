@@ -110,7 +110,7 @@ export function FloorPage() {
                         >
                           Editar
                         </button>
-                        <button className="btn small danger" onClick={() => removeTable(z, t)}>
+                        <button className="btn small danger quiet" onClick={() => removeTable(z, t)}>
                           Borrar
                         </button>
                       </td>

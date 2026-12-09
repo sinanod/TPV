@@ -37,7 +37,7 @@ function Delta({ now, before, against }: { now: number; before: number; against:
   const up = change > 0;
   const Icon = up ? TrendingUp : TrendingDown;
   return (
-    <span className={`delta ${up ? "up" : "down"}`}>
+    <span className={`delta ${up ? "up" : "down"}`} title={`Comparado con ${against} hasta esta misma hora`}>
       <Icon size={15} aria-hidden />
       <span>
         <b>{percent.format(change)}</b> vs. {against}

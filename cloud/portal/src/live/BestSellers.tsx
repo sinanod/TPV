@@ -26,7 +26,9 @@ export function BestSellers({ items }: { items: Dashboard["bestSellers"] }) {
               <span className="seller-area">
                 <span className="seller-bar" style={{ width: `${Math.max(3, (item.qty / max) * 100)}%` }} />
               </span>
-              <b className="seller-qty">{item.qty}</b>
+              <b className="seller-qty">
+                {item.qty} <span className="muted">uds</span>
+              </b>
             </div>
           </div>
         </li>

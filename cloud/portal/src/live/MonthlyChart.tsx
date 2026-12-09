@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import type { Dashboard } from "../types";
 import { money } from "../lib/format";
 import { axisEuros, MONTHS, MONTHS_LONG } from "./format";
@@ -103,7 +104,10 @@ export function MonthlyChart({ monthly, currentMonth }: { monthly: Dashboard["mo
         {empty && <p className="chart-empty muted small">Aún no hay ventas cobradas este año ni el anterior.</p>}
       </div>
       <details className="table-view">
-        <summary>Ver como tabla</summary>
+        <summary>
+          <ChevronRight size={15} strokeWidth={1.9} aria-hidden />
+          Ver como tabla
+        </summary>
         <div className="table-scroll">
           <table className="data-table">
             <thead>

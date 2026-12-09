@@ -42,7 +42,6 @@ type Props = { tenant: Tenant; section: Section; onNavigate: (s: Section) => voi
 /** Barra lateral en escritorio; en móvil, barra superior con un cajón. */
 export function Header({ tenant, section, onNavigate, onLogout }: Props) {
   const [open, setOpen] = useState(false);
-  const current = SECTIONS.find((s) => s.id === section)!;
 
   useEffect(() => {
     if (!open) return;
@@ -57,7 +56,7 @@ export function Header({ tenant, section, onNavigate, onLogout }: Props) {
         <button className="btn ghost" aria-label="Abrir el menú" aria-expanded={open} aria-controls="sidebar" onClick={() => setOpen(true)}>
           <Menu size={20} aria-hidden />
         </button>
-        <strong>{current.label}</strong>
+        <strong title={tenant.name}>{tenant.name}</strong>
         <span className="avatar" aria-hidden>
           {initials(tenant.name)}
         </span>

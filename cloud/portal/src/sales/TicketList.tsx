@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { Order, Payment } from "../types";
 import { formatDateTime, formatTime, money, moneyCents, paymentLabel, paymentsSummary } from "../lib/format";
@@ -35,7 +36,7 @@ export function TicketList({ tickets, showDate }: { tickets: Order[]; showDate: 
                 >
                   <td className="nowrap">
                     <span className="chevron" aria-hidden>
-                      {open ? "▾" : "▸"}
+                      {open ? <ChevronDown size={16} strokeWidth={1.9} /> : <ChevronRight size={16} strokeWidth={1.9} />}
                     </span>
                     {showDate ? formatDateTime(closed) : formatTime(closed)}
                   </td>

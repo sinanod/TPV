@@ -513,12 +513,12 @@ td.row-actions .btn + .btn {
 }
 .badge.readonly,
 .badge.role-admin,
-.badge.info {
+.badge.info,
+.badge.order-sent {
   color: var(--accent-ink);
   background: var(--accent-soft);
   border-color: transparent;
 }
-.badge.order-sent,
 .badge.role-kitchen,
 .badge.warn,
 .badge.receipt,
@@ -610,13 +610,11 @@ td.row-actions .btn + .btn {
 .order-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 0.75rem;
+  gap: 0 2rem;
 }
 .order-card {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.85rem 0.95rem;
+  border-top: 1px solid var(--border);
+  padding: 1rem 0 0.75rem;
   min-width: 0;
 }
 .order-card header {
@@ -761,9 +759,11 @@ td.row-actions .btn + .btn {
   padding: 0.35rem 1rem 0.6rem 2rem;
 }
 .chevron {
-  display: inline-block;
-  width: 1rem;
+  display: inline-flex;
+  width: 1.1rem;
+  margin-right: 0.15rem;
   color: var(--muted);
+  vertical-align: -0.15em;
 }
 .pin {
   display: inline-block;
@@ -808,8 +808,8 @@ td.row-actions .btn + .btn {
   background: var(--surface-hover);
 }
 .chip.active {
-  background: var(--text);
-  border-color: var(--text);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
 }
 .date-inputs {
@@ -2230,7 +2230,12 @@ a.btn.disabled {
   justify-content: space-between;
   gap: 0.25rem;
   min-width: 0;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.15s ease;
 }
 .floor-table:hover {
   transform: translateY(-1px);
@@ -2440,11 +2445,23 @@ a.btn.disabled {
   margin-top: 0.75rem;
 }
 .table-view summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   cursor: pointer;
   color: var(--link);
   font-size: 0.85rem;
   font-weight: 500;
-  width: max-content;
+  list-style: none;
+}
+.table-view summary::-webkit-details-marker {
+  display: none;
+}
+.table-view summary svg {
+  transition: transform 0.15s ease;
+}
+.table-view[open] summary svg {
+  transform: rotate(90deg);
 }
 .table-view .table-scroll {
   margin-top: 0.75rem;
@@ -2513,7 +2530,8 @@ a.btn.disabled {
   background: var(--accent);
 }
 .seller-qty {
-  min-width: 1.75rem;
+  min-width: 3.25rem;
+  white-space: nowrap;
   text-align: right;
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
@@ -2593,4 +2611,18 @@ a.btn.disabled {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
     gap: 0.6rem;
   }
+}
+
+/* Borrar en cada fila: discreto hasta que se señala */
+.btn.danger.quiet {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.btn.danger.quiet:hover:not(:disabled),
+.btn.danger.quiet:focus-visible {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 7%, var(--surface));
+  border-color: transparent;
 }

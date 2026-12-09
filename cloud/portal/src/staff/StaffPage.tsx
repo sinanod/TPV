@@ -77,7 +77,7 @@ export function StaffPage() {
                           <button className="btn small ghost" onClick={() => setEditing(s)}>
                             Editar
                           </button>
-                          <button className="btn small danger" onClick={() => remove(s)}>
+                          <button className="btn small danger quiet" onClick={() => remove(s)}>
                             Borrar
                           </button>
                         </td>
