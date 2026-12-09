@@ -1,0 +1,671 @@
+/* Panel del operador: complementa src/styles.css (misma paleta y piezas). */
+
+.op-nav {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 var(--gutter);
+}
+.op-nav a {
+  padding: 0.6rem 0.9rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.op-nav a:hover {
+  color: var(--text);
+}
+.op-nav a.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.op-nav a:focus-visible,
+.op-tenant-row:focus-visible,
+.op-back:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.op-main {
+  max-width: 1200px;
+}
+a.btn {
+  display: inline-block;
+  text-decoration: none;
+  text-align: center;
+}
+.op-subtitle {
+  margin: 0.2rem 0 0;
+}
+.op-back {
+  display: inline-block;
+  color: var(--muted);
+  text-decoration: none;
+  margin-bottom: 0.4rem;
+}
+.op-back:hover {
+  color: var(--text);
+}
+.panel h2 {
+  font-size: 1.05rem;
+}
+.panel > h2 {
+  margin-bottom: 0.75rem;
+}
+
+/* Barra de búsqueda y filtros */
+.op-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1rem;
+}
+.op-toolbar input[type="search"] {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+/* Lista de restaurantes */
+.op-tenant-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.op-tenant-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-areas:
+    "name state services"
+    "warn warn warn";
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.op-tenant-row:hover {
+  border-color: var(--border-strong);
+}
+.op-tenant-row.suspended {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+.op-tenant-row.suspended .op-tenant-name strong {
+  color: var(--muted);
+}
+.op-tenant-name {
+  grid-area: name;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.op-tenant-name strong,
+.op-tenant-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.op-tenant-state {
+  grid-area: state;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+.op-tenant-services {
+  grid-area: services;
+  min-width: 0;
+}
+.op-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+}
+.op-warnings {
+  grid-area: warn;
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(255, 209, 102, 0.1);
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  color: var(--warn);
+}
+.op-warnings li::before {
+  content: "⚠ ";
+}
+.op-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.op-chip {
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 179, 255, 0.35);
+  background: rgba(76, 139, 245, 0.1);
+  color: var(--link);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.op-chip.over {
+  color: var(--warn);
+  border-color: rgba(255, 209, 102, 0.5);
+  background: rgba(255, 209, 102, 0.1);
+}
+.op-empty p {
+  margin: 0;
+}
+
+/* Editor del plan */
+.op-plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.75rem;
+}
+.op-module {
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0.8rem 0.9rem;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.op-module.on {
+  border-color: rgba(76, 139, 245, 0.55);
+  background: rgba(76, 139, 245, 0.07);
+}
+.op-module.warn {
+  border-color: rgba(255, 209, 102, 0.6);
+}
+.op-module-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+.op-module-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  min-width: 0;
+}
+.op-module-head > .op-toggle,
+.op-module-head > .muted {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.op-module-desc {
+  margin: 0;
+}
+.op-qty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.15rem;
+}
+.op-qty-label {
+  flex-direction: row;
+  gap: 0.3rem;
+  color: var(--text);
+  font-size: 0.88rem;
+  width: 100%;
+}
+.op-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.op-stepper .btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  font-size: 1.1rem;
+}
+.op-stepper input {
+  width: 4.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.op-usage {
+  font-weight: 600;
+}
+.op-inline-warn {
+  margin: 0;
+  color: var(--warn);
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  background: rgba(255, 209, 102, 0.1);
+}
+
+/* Interruptor */
+.op-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+  position: relative;
+}
+.op-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 2.4rem;
+  height: 1.4rem;
+  margin: 0;
+  cursor: pointer;
+}
+.op-toggle-track {
+  position: relative;
+  width: 2.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: #3a4354;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.op-toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.op-toggle input:checked + .op-toggle-track {
+  background: var(--accent);
+}
+.op-toggle input:checked + .op-toggle-track::after {
+  transform: translateX(1rem);
+}
+.op-toggle input:focus-visible + .op-toggle-track {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.op-toggle input:disabled + .op-toggle-track {
+  opacity: 0.5;
+}
+
+/* Formularios */
+.op-create .panel > h2 {
+  margin-bottom: 0.25rem;
+}
+.op-demo {
+  align-items: flex-start;
+  align-self: end;
+}
+.op-demo input {
+  margin-top: 0.25rem;
+}
+.op-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.op-dirty {
+  margin-right: auto;
+}
+.op-form-errors {
+  margin: 0.75rem 0 0;
+  padding-left: 1.2rem;
+}
+input[aria-invalid="true"] {
+  border-color: rgba(255, 209, 102, 0.7);
+}
+
+/* Ficha del restaurante */
+.op-detail-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name actions"
+    "meta actions";
+  gap: 0.4rem 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.op-name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+.op-name h1 {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.op-name-form {
+  grid-area: name;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.op-name-label {
+  flex: 1 1 240px;
+  max-width: 460px;
+}
+.op-name-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.op-name-form .error {
+  width: 100%;
+}
+.op-detail-meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+.op-detail-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.op-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+.op-detail-grid .panel {
+  margin-bottom: 1rem;
+}
+.op-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.op-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.op-facts dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.op-facts dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.notice strong {
+  display: block;
+}
+
+/* TPV y comanderos */
+.op-devices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.op-device {
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface-2);
+}
+.op-device-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.op-device-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.op-device-info strong {
+  overflow-wrap: anywhere;
+}
+.op-handhelds {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.op-handhelds ul,
+.op-revoked ul {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.op-handhelds li,
+.op-revoked li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+}
+.op-revoked {
+  margin-top: 0.75rem;
+}
+.op-revoked summary {
+  cursor: pointer;
+}
+
+/* Registro */
+.op-audit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.op-audit-item {
+  padding: 0.6rem 0 0.6rem 0.8rem;
+  border-left: 3px solid var(--border-strong);
+}
+.op-audit-item + .op-audit-item {
+  margin-top: 0.35rem;
+}
+.op-audit-item.kind-create {
+  border-left-color: var(--accent);
+}
+.op-audit-item.kind-ok {
+  border-left-color: var(--online);
+}
+.op-audit-item.kind-danger {
+  border-left-color: var(--error);
+}
+.op-audit-item.kind-warn {
+  border-left-color: var(--warn);
+}
+.op-audit-tenant {
+  font-weight: 600;
+  margin-bottom: 0.1rem;
+}
+.op-audit-tenant a {
+  text-decoration: none;
+}
+.op-audit-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.op-audit-meta {
+  margin: 0.15rem 0 0;
+}
+
+/* Credenciales que solo se ven una vez */
+.op-credentials {
+  border: 2px solid var(--online);
+  background: rgba(62, 207, 122, 0.08);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.op-credentials h2 {
+  font-size: 1.1rem;
+}
+.op-credentials-warning {
+  margin: 0.35rem 0 0.75rem;
+  color: var(--warn);
+}
+.op-credentials-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.op-credentials-list > div {
+  display: contents;
+}
+.op-credentials-list dt {
+  color: var(--muted);
+}
+.op-credentials-list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.op-credentials-list code {
+  font-size: 1.02rem;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.op-credentials-note {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+}
+.op-credentials [role="status"] {
+  margin: 0.6rem 0 0;
+}
+.op-credentials-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+/* Confirmaciones */
+.op-confirm {
+  max-width: 460px;
+}
+.op-consequences {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .op-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .op-tenant-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name state"
+      "services services"
+      "warn warn";
+  }
+  .op-tenant-state {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 720px) {
+  .op-detail-header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "meta"
+      "actions";
+  }
+  .op-detail-actions {
+    justify-content: flex-start;
+  }
+  .op-detail-actions .btn {
+    flex: 1 1 auto;
+  }
+  .op-name h1 {
+    font-size: 1.3rem;
+  }
+  .op-toolbar input[type="search"] {
+    max-width: none;
+  }
+  .op-tenant-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "state"
+      "services"
+      "warn";
+  }
+  .op-tenant-state {
+    justify-content: flex-start;
+  }
+  .op-form-actions .btn {
+    flex: 1 1 auto;
+  }
+  .op-dirty {
+    width: 100%;
+  }
+  .op-credentials {
+    padding: 0.9rem;
+  }
+  .op-credentials-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+  .op-credentials-list dd {
+    margin-bottom: 0.4rem;
+  }
+  .op-credentials-actions .btn {
+    flex: 1 1 auto;
+  }
+  .op-facts div {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .op-facts dd {
+    text-align: left;
+  }
+  .op-operator-name {
+    display: none;
+  }
+}

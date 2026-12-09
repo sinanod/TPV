@@ -24,10 +24,23 @@ function publicRoute(path: string, search: string): PublicRoute | null {
   }
 }
 
+/** Panel del operador de la plataforma: /operador y sus subrutas. */
+function isOperatorPath(path: string) {
+  return path === "/operador" || path.startsWith("/operador/");
+}
+
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 const route = publicRoute(window.location.pathname, window.location.search);
 
-if (route) {
+if (isOperatorPath(window.location.pathname)) {
+  import("./operator/OperatorApp").then(({ default: OperatorApp }) =>
+    root.render(
+      <React.StrictMode>
+        <OperatorApp />
+      </React.StrictMode>,
+    ),
+  );
+} else if (route) {
   import("./public/PublicApp").then(({ PublicApp }) =>
     root.render(
       <React.StrictMode>
